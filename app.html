@@ -1737,6 +1737,30 @@ window.alaelaBack = function(){
   } catch(e){ return false; }
 };
 
+
+/* --- in-app update banner (APK / WebView only) --- */
+var APK_MIN="1.6";
+var APK_URL="https://github.com/mydata-mohamed-es/alaela/releases/download/v1.6/alaela-1.6.apk";
+function apkCmp(a,b){a=String(a||"").split(".");b=String(b||"").split(".");for(var i=0;i<3;i++){var x=parseInt(a[i]||"0",10)||0,y=parseInt(b[i]||"0",10)||0;if(x!==y)return x<y?-1:1;}return 0;}
+(function(){
+  try{
+    var ua=navigator.userAgent||"";
+    var ver=null;
+    try{ ver=new URLSearchParams(location.search).get("apk"); }catch(e){}
+    var isWv=ua.indexOf("; wv)")>-1||(ua.indexOf("Version/4.0")>-1&&ua.indexOf("Android")>-1);
+    if(!ver&&!isWv)return;
+    if(ver&&apkCmp(ver,APK_MIN)>=0)return;
+    if(localStorage.getItem("alaela:apk-hide")===APK_MIN)return;
+    var d=document.createElement("div");
+    d.id="apkUpdateBar";
+    d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;align-items:center;gap:10px;padding:10px 14px;font:600 13.5px system-ui,Tahoma,sans-serif;color:#fff;direction:rtl;background:linear-gradient(135deg,rgba(30,144,255,.92),rgba(120,80,255,.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 22px rgba(0,0,0,.35)";
+    d.innerHTML='<span style="flex:1;line-height:1.45">فيه نسخة أحدث من التطبيق — نزّلها عشان المكالمات تشتغل</span><a href="'+APK_URL+'" style="flex:0 0 auto;background:#fff;color:#1a5cff;text-decoration:none;padding:7px 13px;border-radius:999px;font-weight:800">تحديث</a><span id="apkUpdateX" style="flex:0 0 auto;font-size:19px;opacity:.85;padding:0 4px">×</span>';
+    function put(){ if(document.body) document.body.appendChild(d); }
+    if(document.body) put(); else document.addEventListener("DOMContentLoaded",put);
+    d.querySelector("#apkUpdateX").onclick=function(){ try{localStorage.setItem("alaela:apk-hide",APK_MIN);}catch(e){} d.remove(); };
+  }catch(e){}
+})();
+
 boot();
 </script>
 </body>
