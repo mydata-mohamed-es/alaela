@@ -568,6 +568,21 @@ function showPending(){
     + '<button class="btn ghost small" id="btnPendingLogout" style="margin-top:16px">خروج</button>';
   $("#btnPendingLogout").onclick = doLogout;
 }
+function showBanned(){
+  $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.add("hidden");
+  let p = document.getElementById("bannedScreen");
+  if (!p) {
+    p = el("div", "glass card");
+    p.id = "bannedScreen";
+    p.style.cssText = "position:fixed;left:18px;right:18px;top:50%;transform:translateY(-50%);text-align:center;padding:26px 18px;z-index:80";
+    document.body.appendChild(p);
+  }
+  p.classList.remove("hidden");
+  p.innerHTML = '<div style="font-size:40px">🚫</div><h2 style="margin:10px 0 6px">حسابك محجوب</h2>'
+    + '<div class="small">أدمن العيلة قفل حسابك. لو ده غلط كلمه وهو يرجعك.</div>'
+    + '<button class="btn ghost small" id="btnBannedLogout" style="margin-top:16px">خروج</button>';
+  $("#btnBannedLogout").onclick = doLogout;
+}
 function showAuth(){ $("#authScreen").classList.remove("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.add("hidden"); }
 async function bootAfterLogin(){
   me = (await sb.auth.getUser()).data.user;
@@ -577,6 +592,7 @@ async function bootAfterLogin(){
     return;
   }
   myProfile = data;
+  if (myProfile.banned) { showBanned(); return; }
   if (!myProfile.approved) { showPending(); return; }
   $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.remove("hidden");
   $("#meAvatar").innerHTML = avHTML(myProfile);
