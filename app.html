@@ -470,12 +470,12 @@ body{
 #welcome.gone{opacity:0;pointer-events:none}
 #welcome .wl-stage{grid-row:2;position:relative;width:100%;height:min(34vh,220px);display:grid;place-items:center;padding:0 18px}
 #welcome .wl-word{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;
-  font-size:clamp(46px,15vw,92px);line-height:1.25;white-space:nowrap;
+  font-size:clamp(58px,19vw,112px);line-height:1.2;white-space:nowrap;
   text-shadow:0 8px 34px rgba(0,0,0,.6),0 0 26px rgba(var(--glass-rgb),.35);
   clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0);opacity:0}
 #welcome .wl-word.rtl{clip-path:inset(0 0 0 100%);-webkit-clip-path:inset(0 0 0 100%)}
 #welcome .wl-word.script{font-family:"Dancing Script","Segoe Script",cursive;font-weight:700}
-#welcome .wl-word.ruqaa{font-family:"Aref Ruqaa","Noto Naskh Arabic",serif;font-weight:700;font-size:clamp(42px,13vw,84px)}
+#welcome .wl-word.ruqaa{font-family:"Aref Ruqaa","Noto Naskh Arabic",serif;font-weight:700;font-size:clamp(52px,16.5vw,98px)}
 #welcome .wl-word.write{opacity:1;animation:wlW 1s cubic-bezier(.45,.05,.3,1) forwards}
 #welcome .wl-word.rtl.write{animation-name:wlWR}
 @keyframes wlW{from{clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
@@ -2879,8 +2879,12 @@ function playWelcome(force){
   var w = document.getElementById("welcome");
   if (w) w.onclick = function(){ wlStop(); };
   var start = function(){ try { if (!localStorage.getItem(WKEY)) playWelcome(); } catch(e){} };
-  if (document.fonts && document.fonts.ready) {
-    Promise.race([document.fonts.ready, new Promise(function(r){ setTimeout(r, 900); })]).then(start);
+  if (document.fonts && document.fonts.load) {
+    var pre = Promise.all([
+      document.fonts.load('700 40px "Dancing Script"'),
+      document.fonts.load('700 40px "Aref Ruqaa"')
+    ]).catch(function(){});
+    Promise.race([pre, new Promise(function(r){ setTimeout(r, 1600); })]).then(start);
   } else start();
 })();
 
