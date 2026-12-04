@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205i">
+<meta name="app-build" content="20261205j">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -328,6 +328,10 @@ body{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px rgba(0,0,0,.5);
 }
 .conv{border-bottom:1px solid rgba(255,255,255,.07)}
+/* stacked rows: each chat pins and the next one slides over it */
+#chatsView .conv{position:sticky;top:0;z-index:0;transition:box-shadow .18s ease,background-color .18s ease}
+#chatsView .conv.stuck{z-index:1;background:linear-gradient(180deg,rgba(16,20,28,.97),rgba(11,15,21,.97));
+  box-shadow:0 14px 30px rgba(0,0,0,.5);border-bottom-color:transparent}
 .conv:active{background:rgba(82,133,250,.12)}
 .conv .t b{color:#f4f7fc}
 .bubble{
@@ -639,7 +643,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205i"></script>
+<script src="supabase.js?v=20261205j"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -1141,7 +1145,26 @@ function renderChats(){
     box.appendChild(node);
   });
   updateNavUnread();
+  requestAnimationFrame(stackRows);
 }
+/* stacked chat rows: pin each row and let the next slide over it */
+function stackRows(){
+  var box = document.getElementById("chatsView");
+  if (!box) return;
+  var top = box.getBoundingClientRect().top;
+  var kids = box.children;
+  for (var i = 0; i < kids.length; i++) {
+    var r = kids[i];
+    if (!r.classList || !r.classList.contains("conv")) continue;
+    var rt = r.getBoundingClientRect().top;
+    r.classList.toggle("stuck", rt <= top + 1.5);
+  }
+}
+(function(){
+  var box = document.getElementById("chatsView");
+  if (box) box.addEventListener("scroll", stackRows, { passive: true });
+  window.addEventListener("resize", stackRows);
+})();
 async function newGroup(){
   const title = prompt("اسم الجروب:", "العائلة الكريمة");
   if (title === null) return;
@@ -3045,7 +3068,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205i";
+var APP_BUILD = "20261205j";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
