@@ -358,6 +358,23 @@ body{
 #emojiPanel .ep-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;overflow-y:auto;padding:6px 2px 4px;overscroll-behavior:contain}
 #emojiPanel .ep-grid button{background:none;border:0;font-size:23px;line-height:1.05;padding:4px 0;border-radius:9px}
 #emojiPanel .ep-grid button:active{background:rgba(255,255,255,.14)}
+
+/* typing dots + voice notes */
+.typing-b{display:inline-flex;align-items:center;gap:5px;padding:11px 14px}
+.tdot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.65);display:inline-block;animation:tb 1.2s infinite ease-in-out}
+.tdot:nth-child(2){animation-delay:.15s}.tdot:nth-child(3){animation-delay:.3s}
+@keyframes tb{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+.vmsg{display:flex;align-items:center;gap:9px;min-width:158px;padding:3px 0}
+.vplay{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:13px;display:grid;place-items:center;flex:0 0 auto;padding:0}
+.vbar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden;display:block}
+.vfill{display:block;height:100%;width:0;background:#fff;border-radius:2px}
+.vtime{font-size:11.5px;color:rgba(255,255,255,.72);flex:0 0 auto;min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+#recBar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;align-items:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(20,20,22,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.12)}
+#recBar.hidden{display:none}
+#recDot{width:10px;height:10px;border-radius:50%;background:#ff4b4b;animation:rp 1s infinite;flex:0 0 auto}
+@keyframes rp{50%{opacity:.25}}
+#recTime{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;flex:1}
+#recBar .rbtn{width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;font-size:16px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -895,7 +912,7 @@ function renderChats(){
     const title = convTitle(c);
     const av = c.kind === "group" ? "👨‍👩‍👧" : avHTML(profOf(callPeerId(c)));
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}</b><span>${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || "📷 صورة") : "ابدأ الكلام")}</span></div>
+      <div class="t"><b>${esc(title)}</b><span>${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة")) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     box.appendChild(node);
@@ -941,6 +958,50 @@ const DKEY = "alaela:delme";
 function hiddenForMe(){ try { return JSON.parse(localStorage.getItem(DKEY) || "[]"); } catch(e){ return []; } }
 function hideForMe(id){ const h = hiddenForMe(); if (!h.includes(id)) { h.push(id); localStorage.setItem(DKEY, JSON.stringify(h)); } }
 
+function fmtRec(sec){ sec = Math.max(0, Math.round(sec||0)); var m = Math.floor(sec/60), x = sec % 60; return m + ":" + (x < 10 ? "0" : "") + x; }
+function audioHTML(m){
+  var ms = m.audio_ms || 0;
+  return '<div class="vmsg" data-src="' + esc(m.audio_url) + '" data-ms="' + ms + '">'
+    + '<button class="vplay" type="button">\u25B6</button>'
+    + '<span class="vbar"><span class="vfill"></span></span>'
+    + '<span class="vtime">' + fmtRec(ms/1000) + '</span></div>';
+}
+var VOICE_PLAYER = null;
+function stopVoicePlayback(){
+  if (!VOICE_PLAYER) return;
+  try { VOICE_PLAYER.a.pause(); } catch(e){}
+  if (VOICE_PLAYER.btn) VOICE_PLAYER.btn.textContent = "\u25B6";
+  if (VOICE_PLAYER.fill) VOICE_PLAYER.fill.style.width = "0%";
+  if (VOICE_PLAYER.time) VOICE_PLAYER.time.textContent = fmtRec((VOICE_PLAYER.ms||0)/1000);
+  VOICE_PLAYER = null;
+}
+function wireVoice(b){
+  b.querySelectorAll(".vmsg").forEach(function(v){
+    var btn = v.querySelector(".vplay"), fill = v.querySelector(".vfill"), time = v.querySelector(".vtime");
+    var ms = parseInt(v.dataset.ms || "0", 10) || 0;
+    var a = null;
+    function ensure(){
+      if (!a) {
+        a = new Audio(v.dataset.src);
+        a.preload = "metadata";
+        a.onloadedmetadata = function(){ if (a.duration && isFinite(a.duration)) { ms = Math.round(a.duration * 1000); if (time) time.textContent = fmtRec(ms/1000); } };
+        a.ontimeupdate = function(){ if (ms) { if (fill) fill.style.width = Math.min(100, (a.currentTime * 1000 / ms) * 100) + "%"; if (time) time.textContent = fmtRec((ms - a.currentTime * 1000)/1000); } };
+        a.onended = function(){ if (btn) btn.textContent = "\u25B6"; if (fill) fill.style.width = "0%"; if (time) time.textContent = fmtRec(ms/1000); if (VOICE_PLAYER && VOICE_PLAYER.a === a) VOICE_PLAYER = null; };
+      }
+      return a;
+    }
+    if (!btn) return;
+    btn.onclick = function(e){
+      e.stopPropagation(); e.preventDefault();
+      var au = ensure();
+      if (VOICE_PLAYER && VOICE_PLAYER.a !== au) stopVoicePlayback();
+      if (au.paused) {
+        au.play().then(function(){ btn.textContent = "\u23F8"; VOICE_PLAYER = { a: au, btn: btn, fill: fill, time: time, ms: ms }; })
+          .catch(function(){ toast("مش عارف يشغل الصوت"); });
+      } else { au.pause(); btn.textContent = "\u25B6"; }
+    };
+  });
+}
 function bubbleFor(m, byId){
   const mine = m.sender_id === me.id;
   const b = el("div", "bubble" + (mine ? " mine" : ""));
@@ -949,7 +1010,7 @@ function bubbleFor(m, byId){
   let quote = "";
   if (m.reply_to && byId[m.reply_to]) {
     const qm = byId[m.reply_to];
-    const qt = qm.deleted_at ? "رسالة اتمسحت" : (qm.body || "📷 صورة");
+    const qt = qm.deleted_at ? "رسالة اتمسحت" : (qm.body || (qm.audio_url ? "🎤 رسالة صوتية" : "📷 صورة"));
     quote = `<div class="quote"><b>${esc(profOf(qm.sender_id).nickname)}</b><span>${esc(qt).slice(0, 90)}</span></div>`;
   }
   const isSticker = !m.deleted_at && !!m.sticker;
@@ -957,10 +1018,12 @@ function bubbleFor(m, byId){
   let bodyTxt = m.deleted_at ? '<i class="del">🚫 الرسالة دي اتمسحت</i>' : (isSticker ? stickerHTML(m.sticker) : (m.body ? esc(m.body) : ""));
   if (!m.deleted_at && !isSticker && m.body && isEmojiOnly(m.body)) { b.classList.add("eo-b"); bodyTxt = '<span class="eo">' + bodyTxt + '</span>'; }
   const img = (!m.deleted_at && m.image_url) ? `<img src="${esc(m.image_url)}">` : "";
+  const aud = (!m.deleted_at && m.audio_url) ? audioHTML(m) : "";
   const edited = (!m.deleted_at && m.edited_at) ? ' <span class="edited">معدلة</span>' : "";
-  b.innerHTML = who + quote + bodyTxt + img +
+  b.innerHTML = who + quote + bodyTxt + img + aud +
     `<div class="stamp">${new Date(m.created_at).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}${edited}${mine ? tickFor(m) : ""}</div>` +
     reactionsHTML(m.id);
+  wireVoice(b);
   if (!m._queued) {
     let tmr = null;
     const start = () => { clearTimeout(tmr); tmr = setTimeout(() => openMsgMenu(m), 450); };
@@ -976,6 +1039,107 @@ function bubbleFor(m, byId){
   }
   return b;
 }
+/* ---------- typing indicator ---------- */
+var TYPING = {}, TYPING_SENT = {};
+function sendTyping(convId){
+  if (!chan || !convId || !me || !myProfile) return;
+  var now = Date.now();
+  if (TYPING_SENT[convId] && now - TYPING_SENT[convId] < 2500) return;
+  TYPING_SENT[convId] = now;
+  try { chan.send({ type: "broadcast", event: "typing", payload: { conv: convId, uid: me.id } }); } catch(e){}
+}
+function onTyping(p){
+  if (!p || !p.conv || !p.uid || !me || p.uid === me.id) return;
+  var k = p.conv + ":" + p.uid;
+  TYPING[k] = Date.now() + 4500;
+  renderTyping();
+  setTimeout(function(){ if (TYPING[k] && Date.now() >= TYPING[k]) { delete TYPING[k]; renderTyping(); } }, 5000);
+}
+function typingHere(){
+  if (!currentConv) return 0;
+  var n = 0, now = Date.now(), pre = currentConv.id + ":";
+  for (var k in TYPING) { if (k.indexOf(pre) === 0 && TYPING[k] > now) n++; }
+  return n;
+}
+function renderTyping(){
+  var box = document.getElementById("msgs");
+  if (!box) return;
+  var ex = document.getElementById("typingDots");
+  if (!typingHere()) { if (ex) ex.remove(); return; }
+  if (!ex) {
+    ex = el("div", "bubble typing-b");
+    ex.id = "typingDots";
+    ex.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>';
+  }
+  if (ex.parentNode !== box) box.appendChild(ex);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- voice notes ---------- */
+var REC = { mr: null, stream: null, chunks: [], t0: 0, timer: null, cancelled: false };
+function recBarShow(on){ var b = document.getElementById("recBar"); if (b) b.classList.toggle("hidden", !on); }
+function recTick(){
+  var t = document.getElementById("recTime");
+  if (!t || !REC.t0) return;
+  var sec = Math.floor((Date.now() - REC.t0) / 1000);
+  t.textContent = fmtRec(sec);
+  if (sec >= 300) stopRec(false);
+}
+async function startRec(){
+  if (REC.mr || !currentConv) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("مش عارف أوصل للمايك"); return; }
+  var st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch(e){ toast("محتاج إذن المايك"); return; }
+  var mime = "";
+  var cands = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+    for (var i = 0; i < cands.length; i++) { if (MediaRecorder.isTypeSupported(cands[i])) { mime = cands[i]; break; } }
+  }
+  try { REC.mr = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st); }
+  catch(e){ try { st.getTracks().forEach(function(t){ t.stop(); }); } catch(e2){} toast("التسجيل مش مدعوم على الجهاز ده"); return; }
+  REC.stream = st; REC.chunks = []; REC.t0 = Date.now(); REC.cancelled = false;
+  REC.mr.ondataavailable = function(e){ if (e.data && e.data.size) REC.chunks.push(e.data); };
+  REC.mr.onstop = function(){ recDone(); };
+  try { REC.mr.start(); } catch(e){ toast("مش عارف أبدأ التسجيل"); return; }
+  recBarShow(true); recTick();
+  REC.timer = setInterval(recTick, 250);
+  try { if (navigator.vibrate) navigator.vibrate(25); } catch(e){}
+}
+function stopRec(cancel){
+  REC.cancelled = !!cancel;
+  try { if (REC.mr && REC.mr.state !== "inactive") REC.mr.stop(); } catch(e){}
+}
+async function recDone(){
+  clearInterval(REC.timer); REC.timer = null;
+  recBarShow(false);
+  var secs = Math.round((Date.now() - (REC.t0 || Date.now())) / 1000);
+  var blob = new Blob(REC.chunks, { type: (REC.mr && REC.mr.mimeType) || "audio/webm" });
+  var cancelled = REC.cancelled;
+  try { if (REC.stream) REC.stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+  REC.mr = null; REC.stream = null; REC.chunks = []; REC.t0 = 0;
+  if (cancelled) return;
+  if (!blob.size || secs < 1) { toast("التسجيل قصير جداً"); return; }
+  await sendVoice(blob, secs * 1000);
+}
+async function sendVoice(blob, ms){
+  if (!currentConv) return;
+  var conv = currentConv.id;
+  var rid = replyTo ? replyTo.id : null;
+  replyTo = null; renderReplyBar();
+  var type = blob.type || "audio/webm";
+  var ext = type.indexOf("mp4") > -1 ? "m4a" : (type.indexOf("ogg") > -1 ? "ogg" : "webm");
+  var rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Date.now()) + Math.random().toString(36).slice(2));
+  var path = "voice/" + conv + "/" + rnd + "." + ext;
+  var up = await sb.storage.from("photos").upload(path, blob, { contentType: type, upsert: false });
+  if (up.error) { toast("الصوت مش اترفع، جرب تاني"); return; }
+  var url = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+  var ins = await sb.from("messages").insert({ conversation_id: conv, sender_id: me.id, body: null, audio_url: url, audio_ms: ms, reply_to: rid });
+  if (ins.error) { toast("الرسالة مش اتبعتت"); return; }
+  if (currentConv && currentConv.id === conv) await renderThread();
+  await refreshConvs();
+}
+
 async function renderThread(){
   const { data } = await sb.from("messages").select("*").eq("conversation_id", currentConv.id).order("created_at").limit(200);
   const msgs = data || [];
@@ -985,7 +1149,8 @@ async function renderThread(){
   box.innerHTML = `<div id="msgs"></div>
     <div id="replybar" class="replybar hidden"></div>
     <div id="sendbar"><button class="iconbtn" id="btnEmoji">😊</button><button class="iconbtn" id="btnSticker">☺</button><button class="iconbtn" id="btnChatPhoto">📷</button>
-      <input id="chatInput" placeholder="اكتب رسالة..."><button class="iconbtn send" id="btnSend">➤</button></div>`;
+      <input id="chatInput" placeholder="اكتب رسالة..."><button class="iconbtn" id="btnMic">🎤</button><button class="iconbtn send" id="btnSend">➤</button></div>
+    <div id="recBar" class="hidden"><span id="recDot"></span><span id="recTime">0:00</span><button class="rbtn" id="recCancel">✕</button><button class="rbtn send" id="recSend">➤</button></div>`;
   const mbox = $("#msgs");
   const hidden = hiddenForMe();
   const visible = msgs.filter(m => !hidden.includes(m.id));
@@ -999,6 +1164,12 @@ async function renderThread(){
   $("#btnEmoji").onclick = () => openEmojiPanel("chat");
   $("#btnSend").onclick = () => sendMessage($("#chatInput").value.trim(), null);
   $("#chatInput").onkeydown = e => { if (e.key === "Enter") $("#btnSend").click(); };
+  $("#chatInput").oninput = function(){ if (this.value.trim()) sendTyping(currentConv && currentConv.id); };
+  $("#btnMic").onclick = startRec;
+  const rc = document.getElementById("recCancel"), rs = document.getElementById("recSend");
+  if (rc) rc.onclick = () => stopRec(true);
+  if (rs) rs.onclick = () => stopRec(false);
+  renderTyping();
   mbox.scrollTop = mbox.scrollHeight;
   const unread = msgs.filter(m => m.sender_id !== me.id && !m.read_at).map(m => m.id);
   if (unread.length && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible") {
@@ -1409,7 +1580,7 @@ document.querySelectorAll("#bottomnav button").forEach(b => b.onclick = () => {
   showView(b.dataset.view);
 });
 $("#btnRefresh").onclick = async () => { await loadAll(); toast("اتحدث"); };
-$("#btnBack").onclick = () => { currentConv = null; showView("chats"); };
+$("#btnBack").onclick = () => { if (REC.mr) stopRec(true); currentConv = null; showView("chats"); };
 
 /* ---------- realtime ---------- */
 let chan = null;
@@ -1437,6 +1608,7 @@ function subscribe(){
     .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => { if (!$("#feedView").classList.contains("hidden")) refreshFeed(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "post_likes" }, () => { if (!$("#feedView").classList.contains("hidden")) refreshFeed(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "post_comments" }, () => { if (!$("#feedView").classList.contains("hidden")) refreshFeed(); })
+    .on("broadcast", { event: "typing" }, function(p){ onTyping(p && p.payload); })
     .subscribe();
 }
 
