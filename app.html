@@ -2003,31 +2003,87 @@ function setSpeaker(on){
 function toggleSpeaker(){ if (call) setSpeaker(!call.speaker); }
 async function flipCam(){
   if (!call || call.kind !== "video" || !call.local) return;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-  if (!call.facing) call.facing = "user";
-  var next = call.facing === "user" ? "environment" : "user";
-  var st;
-  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: next, width: { ideal: 640 }, height: { ideal: 480 } } }); }
-  catch(e){ toast("مش عارف أبدل الكاميرا"); return; }
-  if (!call) { st.getTracks().forEach(function(t){ t.stop(); }); return; }
-  var vt = st.getVideoTracks()[0];
-  if (!vt) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("الجهاز مش بيدعم تبديل الكاميرا"); return; }
+  if (call._flipping) return;
+  call._flipping = true;
   try {
+    if (!call.facing) call.facing = "user";
+    var next = call.facing === "user" ? "environment" : "user";
+    var oldTrack = call.local.getVideoTracks()[0] || null;
+    var vt = null;
+
+    if (oldTrack && oldTrack.applyConstraints) {
+      try {
+        await oldTrack.applyConstraints({ facingMode: next });
+        var st0 = oldTrack.getSettings ? oldTrack.getSettings() : {};
+        if (st0 && st0.facingMode === next) {
+          call.facing = next;
+          toast("اتبدلت الكاميرا");
+          return;
+        }
+      } catch(e){}
+    }
+
+    try { if (oldTrack) oldTrack.stop(); } catch(e){}
+
+    try {
+      var s1 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: next, width: { ideal: 640 }, height: { ideal: 480 } } });
+      vt = s1.getVideoTracks()[0];
+    } catch(e1){}
+
+    if (!vt) {
+      try {
+        var devs = await navigator.mediaDevices.enumerateDevices();
+        var vids = devs.filter(function(d){ return d.kind === "videoinput"; });
+        var curId = oldTrack && oldTrack.getSettings ? oldTrack.getSettings().deviceId : null;
+        var other = null;
+        for (var vi = 0; vi < vids.length; vi++) { if (vids[vi].deviceId && vids[vi].deviceId !== curId) { other = vids[vi]; break; } }
+        if (other) {
+          var s2 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: other.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } } });
+          vt = s2.getVideoTracks()[0];
+        }
+      } catch(e2){}
+    }
+
+    if (!vt) {
+      try {
+        var s3 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: call.facing, width: { ideal: 640 }, height: { ideal: 480 } } });
+        var back = s3.getVideoTracks()[0];
+        if (back && call && call.local) {
+          call.local.addTrack(back);
+          if (call.pc) {
+            var ss = call.pc.getSenders();
+            for (var i2 = 0; i2 < ss.length; i2++) { if (ss[i2].track && ss[i2].track.kind === "video") { await ss[i2].replaceTrack(back); break; } }
+          }
+          var lv0 = document.getElementById("localVideo");
+          if (lv0) { lv0.srcObject = call.local; try { lv0.play(); } catch(e){} }
+        }
+      } catch(e3){}
+      toast("الكاميرا التانية مش متاحة على الجهاز ده");
+      return;
+    }
+
+    if (!call) { try { vt.stop(); } catch(e){} return; }
+
     if (call.pc) {
       var senders = call.pc.getSenders();
+      var swapped = false;
       for (var i = 0; i < senders.length; i++) {
-        if (senders[i].track && senders[i].track.kind === "video") { await senders[i].replaceTrack(vt); break; }
+        if (senders[i].track && senders[i].track.kind === "video") { await senders[i].replaceTrack(vt); swapped = true; break; }
       }
+      if (!swapped) { try { call.pc.addTrack(vt, call.local); } catch(e){} }
     }
-  } catch(e){}
-  try {
-    call.local.getVideoTracks().forEach(function(t){ try { call.local.removeTrack(t); } catch(e){} t.stop(); });
-  } catch(e){}
-  try { call.local.addTrack(vt); } catch(e){}
-  call.facing = next;
-  var lv = document.getElementById("localVideo");
-  if (lv) { lv.srcObject = call.local; try { lv.play(); } catch(e){} }
+    try { if (oldTrack) call.local.removeTrack(oldTrack); } catch(e){}
+    try { call.local.addTrack(vt); } catch(e){}
+    call.facing = next;
+    var lv = document.getElementById("localVideo");
+    if (lv) { lv.srcObject = call.local; try { lv.play(); } catch(e){} }
+    toast("اتبدلت الكاميرا");
+  } finally {
+    if (call) call._flipping = false;
+  }
 }
+
 async function acceptCall(){
   if (!call) return;
   stopRing();
