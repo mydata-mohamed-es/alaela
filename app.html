@@ -425,6 +425,7 @@ body{
 .bubble:not(.mine){background:var(--other-bubble)!important;color:var(--other-ink)!important}
 .bubble:not(.mine) .stamp{color:inherit}
 #bg{background-color:var(--app-bg,#070708)}
+#bg.has-bgimg:after{content:"";position:absolute;inset:0;background:#000;opacity:var(--bg-dim,.35);pointer-events:none}
 #bg.has-bgimg{background-image:var(--app-bg-img)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
 .themesw{width:30px;height:30px;border-radius:9px;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
 .themesw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
@@ -1282,7 +1283,8 @@ var DICT = {
   "خطوة أخيرة": { en: "One last step", fr: "Une dernière étape", es: "Un último paso", tr: "Son bir adım" },
   "اللي تعرفهم": { en: "Your contacts", fr: "Vos contacts", es: "Tus contactos", tr: "Kişilerin" },
   "اللغة": { en: "Language", fr: "Langue", es: "Idioma", tr: "Dil" },
-  "اللغة والشكل": { en: "Language and direction", fr: "Langue et sens", es: "Idioma y dirección", tr: "Dil ve yön" }
+  "اللغة والشكل": { en: "Language and direction", fr: "Langue et sens", es: "Idioma y dirección", tr: "Dil ve yön" },
+  "سطوع الخلفية": { en: "Background brightness", fr: "Luminosité du fond", es: "Brillo del fondo", tr: "Arka plan parlaklığı" }
 };
 function L(src, fallback) {
   if (LANG === "ar") return src;
@@ -1902,7 +1904,7 @@ async function adminRename(id){
 
 /* ---------- me ---------- */
 /* ---------- theme ---------- */
-var THEME_DEF = { mine: "#5f8ffb", mineInk: "#ffffff", other: "#222b38", otherInk: "#eef3fb", accent: "#5285fa", bg: "#070708", bgImg: "" };
+var THEME_DEF = { mine: "#5f8ffb", mineInk: "#ffffff", other: "#222b38", otherInk: "#eef3fb", accent: "#5285fa", bg: "#070708", bgImg: "", bgDim: 35 };
 function isLightHex(hex){
   try {
     var h = String(hex).replace("#", "");
@@ -1921,6 +1923,7 @@ function applyTheme(t){
   r.setProperty("--accent", m.accent);
   r.setProperty("--blue", m.accent);
   r.setProperty("--app-bg", m.bg);
+  r.setProperty("--bg-dim", String((typeof m.bgDim === "number" ? m.bgDim : 35) / 100));
   var bg = document.getElementById("bg");
   if (bg) {
     if (m.bgImg) { r.setProperty("--app-bg-img", 'url("' + m.bgImg + '")'); bg.classList.add("has-bgimg"); }
@@ -2010,6 +2013,9 @@ function renderMe(){
     + swRow("فقاعاتهم", "other", ["#222b38", "#1f2937", "#3b2f4a", "#2a3b2f", "#3a2b2b", "#e5e7eb"])
     + swRow("الخلفية", "bg", ["#070708", "#0f172a", "#111827", "#1a1a1a", "#0b1a12", "#1e1b4b"])
     + swRow("اللون الأساسي", "accent", ["#5285fa", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6"])
+    + `<div style="margin-top:14px"><label class="f">${L("سطوع الخلفية", "Background brightness")}</label>
+        <input id="bgDim" type="range" min="0" max="90" value="${(typeof cur.bgDim === "number" ? cur.bgDim : 35)}" style="width:100%;margin-top:8px;accent-color:var(--blue)">
+        <div class="small" id="bgDimOut" style="margin-top:4px">${(typeof cur.bgDim === "number" ? cur.bgDim : 35)}%</div></div>`
     + `<button class="btn ghost small" id="btnBgImg" style="margin-top:14px">صورة خلفية من جهازك</button>
        <button class="btn ghost small" id="btnThemeReset" style="margin-top:8px">رجّع الافتراضي</button>`;
   box.appendChild(th);
@@ -2021,6 +2027,18 @@ function renderMe(){
     saveTheme(patch);
     renderMe();
   });
+  const dim = th.querySelector("#bgDim");
+  if (dim) {
+    dim.oninput = function () {
+      const v = parseInt(this.value, 10) || 0;
+      const out = document.getElementById("bgDimOut"); if (out) out.textContent = v + "%";
+      applyTheme(Object.assign({}, THEME_DEF, myProfile.theme || {}, { bgDim: v }));
+    };
+    dim.onchange = function () {
+      const v = parseInt(this.value, 10) || 0;
+      saveTheme({ bgDim: v });
+    };
+  }
   const bb = th.querySelector("#btnBgImg"); if (bb) bb.onclick = () => { fileTarget = "themebg"; $("#filePick").click(); };
   const br = th.querySelector("#btnThemeReset"); if (br) br.onclick = () => { saveTheme(Object.assign({}, THEME_DEF)); renderMe(); };
   const st = el("div", "glass card");
