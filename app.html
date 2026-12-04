@@ -465,6 +465,7 @@ body{
     <button class="cbtn hidden" id="btnFlip" title="تبديل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a8 8 0 0 1 14-2M20 16a8 8 0 0 1-14 2"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></button>
     <button class="cbtn danger hidden" id="btnHangup" title="إنهاء"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
     <button class="cbtn ok hidden" id="btnAccept" title="رد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
+    <button class="cbtn hidden" id="btnSpeaker" title="السماعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3.5L12 19V5L7.5 9H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.8 7a7 7 0 0 1 0 10"/></svg></button>
     <button class="cbtn danger hidden" id="btnDecline" title="رفض"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
   </div>
 </div>
@@ -1711,6 +1712,8 @@ function renderCall(){
   $("#btnMute").classList.toggle("hidden", incoming);
   $("#btnCam").classList.toggle("hidden", incoming || !video);
   $("#btnFlip").classList.toggle("hidden", incoming || !video);
+  $("#btnSpeaker").classList.toggle("hidden", incoming);
+  $("#btnSpeaker").classList.toggle("on", !!call.speaker);
   $("#localVideo").classList.toggle("hidden", incoming || !video);
   $("#remoteVideo").classList.toggle("hidden", !(video && call.remoteOn));
   $("#callScreen").classList.toggle("video", !!(video && call.remoteOn));
@@ -1764,6 +1767,7 @@ function onCallConnected(){
   if (!call || call.startedAt) return;
   stopRing();
   call.startedAt = Date.now();
+  setSpeaker(call.kind === "video");
   clearTimeout(call.ringTimer);
   call.statusText = "";
   callAudio(true);
@@ -1853,6 +1857,41 @@ function onIncoming(row){
   call.ringTimer = setTimeout(function(){ if (call && !call.startedAt) endCall("missed"); }, 45000);
 }
 
+function setSpeaker(on){
+  if (!call) return;
+  call.speaker = !!on;
+  try { if (window.AndroidCall && window.AndroidCall.speaker) window.AndroidCall.speaker(!!on); } catch(e){}
+  var b = document.getElementById("btnSpeaker");
+  if (b) b.classList.toggle("on", !!on);
+}
+function toggleSpeaker(){ if (call) setSpeaker(!call.speaker); }
+async function flipCam(){
+  if (!call || call.kind !== "video" || !call.local) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  if (!call.facing) call.facing = "user";
+  var next = call.facing === "user" ? "environment" : "user";
+  var st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: next, width: { ideal: 640 }, height: { ideal: 480 } } }); }
+  catch(e){ toast("مش عارف أبدل الكاميرا"); return; }
+  if (!call) { st.getTracks().forEach(function(t){ t.stop(); }); return; }
+  var vt = st.getVideoTracks()[0];
+  if (!vt) return;
+  try {
+    if (call.pc) {
+      var senders = call.pc.getSenders();
+      for (var i = 0; i < senders.length; i++) {
+        if (senders[i].track && senders[i].track.kind === "video") { await senders[i].replaceTrack(vt); break; }
+      }
+    }
+  } catch(e){}
+  try {
+    call.local.getVideoTracks().forEach(function(t){ try { call.local.removeTrack(t); } catch(e){} t.stop(); });
+  } catch(e){}
+  try { call.local.addTrack(vt); } catch(e){}
+  call.facing = next;
+  var lv = document.getElementById("localVideo");
+  if (lv) { lv.srcObject = call.local; try { lv.play(); } catch(e){} }
+}
 async function acceptCall(){
   if (!call) return;
   stopRing();
@@ -1876,6 +1915,8 @@ async function endCall(reason, msg){
   $("#remoteVideo").srcObject = null; $("#localVideo").srcObject = null;
   $("#remoteVideo").classList.add("hidden"); $("#localVideo").classList.add("hidden");
   $("#btnMute").classList.remove("on"); $("#btnCam").classList.remove("on");
+  var sp = document.getElementById("btnSpeaker"); if (sp) sp.classList.remove("on");
+  try { if (window.AndroidCall && window.AndroidCall.speaker) window.AndroidCall.speaker(false); } catch(e){}
   $("#callScreen").classList.add("hidden");
   if (callChan) { try { sb.removeChannel(callChan); } catch(e){} callChan = null; }
   var dur = c.startedAt ? Math.floor((Date.now() - c.startedAt)/1000) : 0;
@@ -1927,6 +1968,8 @@ $("#btnDecline").onclick = function(){ endCall("declined"); };
 $("#btnHangup").onclick = function(){ endCall("ended"); };
 $("#btnMute").onclick = function(){ toggleMute(); };
 $("#btnCam").onclick = function(){ toggleCam(); };
+$("#btnFlip").onclick = function(){ flipCam(); };
+$("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 
 
