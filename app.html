@@ -165,9 +165,35 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 #callName{font-size:21px;font-weight:800}
 #callKind{font-size:12.5px;color:rgba(255,255,255,.55)}
 #callStatus{font-size:14px;color:rgba(255,255,255,.85);min-height:19px;font-variant-numeric:tabular-nums}
+*{-webkit-touch-callout:none}
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
 .pill.ok{background:rgba(34,197,94,.16);color:#4ade80}
 .pill.no{background:rgba(239,68,68,.16);color:#f87171}
+/* frosted glass rows (chat list + contacts), tinted by the user's accent */
+.conv,.member{
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  backdrop-filter:blur(16px) saturate(1.25);
+  -webkit-backdrop-filter:blur(16px) saturate(1.25);
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 10px 26px rgba(0,0,0,.38);
+  position:relative;
+}
+.conv:before,.member:before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--blue) 22%, transparent) 0%, transparent 55%);
+  opacity:.55;
+}
+.conv:active,.member:active{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.07))}
+#rowMenu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+#rowMenu .sheet{width:100%;background:rgba(20,23,30,.98);border-radius:18px 18px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.14)}
+#rowMenu .sheet b{display:block;text-align:center;font-size:14px;opacity:.8;padding:6px 0 10px}
+#rowMenu button{width:100%;background:none;border:0;color:#eef3fb;font-family:inherit;font-size:15px;padding:14px 10px;text-align:start;border-radius:12px}
+#rowMenu button:active{background:rgba(255,255,255,.08)}
+#rowMenu button.danger{color:#ff8b8b}
+.archrow{display:flex;align-items:center;gap:10px;margin:0 14px 10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);font-size:14px}
 #localVideo{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:92px;height:128px;
   object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.28);z-index:3;background:#111}
 #localVideo.hidden{display:none}
@@ -658,6 +684,8 @@ async function bootAfterLogin(){
     return;
   }
   myProfile = data;
+  try { LANG = myProfile.lang || localStorage.getItem("sahra_lang") || "ar"; } catch(e){ LANG = myProfile.lang || "ar"; }
+  applyLangDir(); watchLang(); translateTree();
   applyTheme(myProfile.theme);
   if (myProfile.banned) { showBanned(); return; }
   $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.remove("hidden");
@@ -701,7 +729,7 @@ function convTitle(c){
   const p = profOf(other);
   return p.emoji + " " + p.nickname;
 }
-function lastMsg(c){ const arr = (window._msgs || []).filter(m => m.conversation_id === c.id); return arr[0]; }
+function lastMsg(c){ const arr = visibleMsgs(c.id, (window._msgs || []).filter(m => m.conversation_id === c.id)); return arr[0]; }
 
 /* ---------- feed ---------- */
 function renderFeed(){
@@ -939,8 +967,20 @@ function renderChats(){
   box.appendChild(head);
   $("#btnNewGroup").onclick = newGroup;
   $("#btnInviteFromChats").onclick = () => { showView("members"); makeInvite("#inviteOut"); };
-  if (!convs.length) { box.appendChild(el("div", "empty", "مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.")); updateNavUnread(); return; }
-  const sorted = convs.slice().sort((a,b) => {
+  const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
+  if (archivedList.length) {
+    const ar = el("div", "archrow");
+    ar.innerHTML = `<span style="font-size:16px">🗄️</span><b style="flex:1">${L("المؤرشفة", "Archived")}</b><span class="small">${archivedList.length}</span>`;
+    ar.onclick = () => { archivedOnly = !archivedOnly; renderChats(); };
+    box.appendChild(ar);
+  }
+  const base = convs.filter(c => {
+    const p = PREFS[c.id] || {};
+    if (p.hidden) return false;
+    return archivedOnly ? !!p.archived : !p.archived;
+  });
+  if (!base.length) { box.appendChild(el("div", "empty", archivedOnly ? L("مفيش محادثات مؤرشفة", "No archived chats") : L("مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.", "No chats yet.<br>Open the family page and start talking."))); updateNavUnread(); return; }
+  const sorted = base.slice().sort((a,b) => {
     const la = lastMsg(a), lb = lastMsg(b);
     return new Date(lb ? lb.created_at : b.created_at) - new Date(la ? la.created_at : a.created_at);
   });
@@ -955,6 +995,7 @@ function renderChats(){
       <div class="t"><b>${esc(title)}</b><span>${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة")) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
+    attachLongPress(node, () => openRowMenu(c));
     box.appendChild(node);
   });
   updateNavUnread();
@@ -1180,6 +1221,217 @@ async function sendVoice(blob, ms){
   await refreshConvs();
 }
 
+/* ---------- languages ---------- */
+var LANGS = [["ar", "العربية"], ["en", "English"], ["fr", "Français"], ["es", "Español"], ["tr", "Türkçe"]];
+var LANG = "ar";
+var DICT = {
+  "الدردشة": { en: "Chats", fr: "Discussions", es: "Chats", tr: "Sohbetler" },
+  "الفيد": { en: "Feed", fr: "Fil", es: "Muro", tr: "Akış" },
+  "العائلة": { en: "Family", fr: "Famille", es: "Familia", tr: "Aile" },
+  "حسابي": { en: "Account", fr: "Compte", es: "Cuenta", tr: "Hesap" },
+  "المظهر": { en: "Appearance", fr: "Apparence", es: "Apariencia", tr: "Görünüm" },
+  "الإعدادات والأذونات": { en: "Settings & permissions", fr: "Réglages et autorisations", es: "Ajustes y permisos", tr: "Ayarlar ve izinler" },
+  "كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.": { en: "Everything in one place: permissions, notifications and background running.", fr: "Tout au même endroit : autorisations, notifications et exécution en arrière-plan.", es: "Todo en un solo lugar: permisos, notificaciones y segundo plano.", tr: "Hepsi tek yerde: izinler, bildirimler ve arka planda çalışma." },
+  "الإشعارات": { en: "Notifications", fr: "Notifications", es: "Notificaciones", tr: "Bildirimler" },
+  "عشان توصلك الرسايل والمكالمات": { en: "So messages and calls reach you", fr: "Pour recevoir messages et appels", es: "Para recibir mensajes y llamadas", tr: "Mesaj ve aramalar gelsin diye" },
+  "المايك": { en: "Microphone", fr: "Micro", es: "Micrófono", tr: "Mikrofon" },
+  "للمكالمات والرسايل الصوتية": { en: "For calls and voice messages", fr: "Pour les appels et messages vocaux", es: "Para llamadas y notas de voz", tr: "Aramalar ve sesli mesajlar için" },
+  "الكاميرا": { en: "Camera", fr: "Caméra", es: "Cámara", tr: "Kamera" },
+  "لمكالمات الفيديو": { en: "For video calls", fr: "Pour les appels vidéo", es: "Para videollamadas", tr: "Görüntülü aramalar için" },
+  "التشغيل في الخلفية": { en: "Background running", fr: "Exécution en arrière-plan", es: "Segundo plano", tr: "Arka planda çalışma" },
+  "عشان يوصلك جديد وانت بره التطبيق": { en: "So new messages reach you outside the app", fr: "Pour recevoir du nouveau hors de l'app", es: "Para recibir novedades fuera de la app", tr: "Uygulama kapalıyken de gelsin diye" },
+  "خدمة الخلفية": { en: "Background service", fr: "Service en arrière-plan", es: "Servicio en segundo plano", tr: "Arka plan servisi" },
+  "بتشغّل الاستقبال والتوصيل": { en: "Runs receiving and delivery", fr: "Gère la réception et la remise", es: "Gestiona recepción y entrega", tr: "Alma ve iletmeyi çalıştırır" },
+  "نغمة الإشعارات": { en: "Notification sound", fr: "Son des notifications", es: "Sonido de notificación", tr: "Bildirim sesi" },
+  "صوت الرسايل من إعدادات أندرويد": { en: "Message sound from Android settings", fr: "Son des messages via Android", es: "Sonido de mensajes en Android", tr: "Android ayarlarından mesaj sesi" },
+  "صوت المكالمات": { en: "Call sound", fr: "Son des appels", es: "Sonido de llamadas", tr: "Arama sesi" },
+  "نغمة الرنين واهتزاز المكالمات": { en: "Ringtone and vibration for calls", fr: "Sonnerie et vibration des appels", es: "Tono y vibración de llamadas", tr: "Zil sesi ve titreşim" },
+  "إعدادات التطبيق": { en: "App settings", fr: "Réglages de l'app", es: "Ajustes de la app", tr: "Uygulama ayarları" },
+  "فتح": { en: "Open", fr: "Ouvrir", es: "Abrir", tr: "Aç" },
+  "سماح": { en: "Allow", fr: "Autoriser", es: "Permitir", tr: "İzin ver" },
+  "إعدادات": { en: "Settings", fr: "Réglages", es: "Ajustes", tr: "Ayarlar" },
+  "تشغيل": { en: "Start", fr: "Démarrer", es: "Iniciar", tr: "Başlat" },
+  "إيقاف": { en: "Stop", fr: "Arrêter", es: "Detener", tr: "Durdur" },
+  "الدعوات": { en: "Invites", fr: "Invitations", es: "Invitaciones", tr: "Davetler" },
+  "اعمل كود دعوة": { en: "Create invite code", fr: "Créer un code", es: "Crear código", tr: "Davet kodu oluştur" },
+  "كود دعوة": { en: "Invite code", fr: "Code d'invitation", es: "Código de invitación", tr: "Davet kodu" },
+  "+ جروب عائلي": { en: "+ Family group", fr: "+ Groupe famille", es: "+ Grupo familiar", tr: "+ Aile grubu" },
+  "خروج": { en: "Log out", fr: "Déconnexion", es: "Salir", tr: "Çıkış" },
+  "تغيير الصورة": { en: "Change photo", fr: "Changer la photo", es: "Cambiar foto", tr: "Fotoğrafı değiştir" },
+  "غيّر الإيموجي بتاعك": { en: "Change your emoji", fr: "Changez votre emoji", es: "Cambia tu emoji", tr: "Emojini değiştir" },
+  "رجّع الافتراضي": { en: "Reset to default", fr: "Réinitialiser", es: "Restablecer", tr: "Sıfırla" },
+  "صورة خلفية من جهازك": { en: "Background from your phone", fr: "Fond depuis votre téléphone", es: "Fondo desde tu teléfono", tr: "Telefonundan arka plan" },
+  "أرشفة": { en: "Archive", fr: "Archiver", es: "Archivar", tr: "Arşivle" },
+  "إلغاء الأرشفة": { en: "Unarchive", fr: "Désarchiver", es: "Desarchivar", tr: "Arşivden çıkar" },
+  "مسح الرسايل": { en: "Clear messages", fr: "Effacer les messages", es: "Borrar mensajes", tr: "Mesajları temizle" },
+  "حذف الشات": { en: "Delete chat", fr: "Supprimer la discussion", es: "Eliminar chat", tr: "Sohbeti sil" },
+  "إلغاء": { en: "Cancel", fr: "Annuler", es: "Cancelar", tr: "İptal" },
+  "المؤرشفة": { en: "Archived", fr: "Archivées", es: "Archivados", tr: "Arşiv" },
+  "مفيش محادثات مؤرشفة": { en: "No archived chats", fr: "Aucune discussion archivée", es: "Sin chats archivados", tr: "Arşivlenmiş sohbet yok" },
+  "ابدأ الكلام": { en: "Say hi", fr: "Dis bonjour", es: "Saluda", tr: "Merhaba de" },
+  "اكتب رسالة...": { en: "Type a message...", fr: "Écrire un message...", es: "Escribe un mensaje...", tr: "Mesaj yaz..." },
+  "متصل الآن": { en: "online", fr: "en ligne", es: "en línea", tr: "çevrimiçi" },
+  "رد": { en: "Reply", fr: "Répondre", es: "Responder", tr: "Yanıtla" },
+  "نسخ": { en: "Copy", fr: "Copier", es: "Copiar", tr: "Kopyala" },
+  "تعديل": { en: "Edit", fr: "Modifier", es: "Editar", tr: "Düzenle" },
+  "حذف عندي": { en: "Delete for me", fr: "Supprimer pour moi", es: "Borrar para mí", tr: "Benden sil" },
+  "حذف للكل": { en: "Delete for everyone", fr: "Supprimer pour tous", es: "Borrar para todos", tr: "Herkesten sil" },
+  "اسمك": { en: "Your name", fr: "Votre nom", es: "Tu nombre", tr: "Adın" },
+  "كود الدعوة (اختياري)": { en: "Invite code (optional)", fr: "Code d'invitation (facultatif)", es: "Código de invitación (opcional)", tr: "Davet kodu (isteğe bağlı)" },
+  "دخول العائلة": { en: "Join the family", fr: "Rejoindre la famille", es: "Unirse a la familia", tr: "Aileye katıl" },
+  "خطوة أخيرة": { en: "One last step", fr: "Une dernière étape", es: "Un último paso", tr: "Son bir adım" },
+  "اللي تعرفهم": { en: "Your contacts", fr: "Vos contacts", es: "Tus contactos", tr: "Kişilerin" },
+  "اللغة": { en: "Language", fr: "Langue", es: "Idioma", tr: "Dil" },
+  "اللغة والشكل": { en: "Language and direction", fr: "Langue et sens", es: "Idioma y dirección", tr: "Dil ve yön" }
+};
+function L(src, fallback) {
+  if (LANG === "ar") return src;
+  var d = DICT[src];
+  if (d && d[LANG]) return d[LANG];
+  return fallback || src;
+}
+function applyLangDir() {
+  try {
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+    document.body.dir = LANG === "ar" ? "rtl" : "ltr";
+  } catch (e) {}
+}
+function translateTree() {
+  if (LANG === "ar") return;
+  try {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    for (var i = 0; i < nodes.length; i++) {
+      var t = nodes[i], p = t.parentNode;
+      if (!p) continue;
+      var tag = p.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "INPUT") continue;
+      var raw = t.nodeValue, key = (raw || "").trim();
+      if (!key) continue;
+      var d = DICT[key];
+      if (!d || !d[LANG]) continue;
+      t.nodeValue = raw.replace(key, d[LANG]);
+    }
+    var ph = document.querySelectorAll("input[placeholder],textarea[placeholder]");
+    for (var j = 0; j < ph.length; j++) {
+      var pd = DICT[ph[j].getAttribute("placeholder")];
+      if (pd && pd[LANG]) ph[j].setAttribute("placeholder", pd[LANG]);
+    }
+  } catch (e) {}
+}
+function watchLang() {
+  if (window._langObs) return;
+  var timer = null;
+  window._langObs = new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; translateTree(); }, 120);
+  });
+  window._langObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+async function setLang(code) {
+  LANG = code || "ar";
+  try { localStorage.setItem("sahra_lang", LANG); } catch (e) {}
+  applyLangDir();
+  translateTree();
+  if (me && myProfile) {
+    try { await sb.from("profiles").update({ lang: LANG }).eq("id", me.id); myProfile.lang = LANG; } catch (e) {}
+  }
+  renderMe();
+}
+
+/* ---------- long press + per-user chat actions ---------- */
+var PREFS = {};
+var archivedOnly = false;
+
+function attachLongPress(node, fn) {
+  var timer = null, moved = false;
+  function clear() { if (timer) { clearTimeout(timer); timer = null; } }
+  node.addEventListener('touchstart', function (e) {
+    moved = false;
+    clear();
+    timer = setTimeout(function () { timer = null; if (!moved) fn(e); }, 480);
+  }, { passive: true });
+  node.addEventListener('touchmove', function () { moved = true; clear(); }, { passive: true });
+  node.addEventListener('touchend', clear, { passive: true });
+  node.addEventListener('touchcancel', clear, { passive: true });
+  node.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    moved = false;
+    clear();
+    timer = setTimeout(function () { timer = null; if (!moved) fn(e); }, 480);
+  });
+  node.addEventListener('mouseup', clear);
+  node.addEventListener('mouseleave', clear);
+  node.addEventListener('contextmenu', function (e) { e.preventDefault(); fn(e); });
+}
+
+async function setConvPref(cid, patch) {
+  try {
+    var row = Object.assign({ user_id: me.id, conversation_id: cid, updated_at: new Date().toISOString() }, patch);
+    await sb.from('conv_prefs').upsert(row, { onConflict: 'user_id,conversation_id' });
+    PREFS[cid] = Object.assign({}, PREFS[cid] || {}, patch);
+  } catch (e) { toast(L('مش عارف أحفظ', 'Could not save')); }
+}
+
+function closeRowMenu() {
+  var e = document.getElementById('rowMenu');
+  if (e) e.remove();
+}
+
+function openRowMenu(c) {
+  closeRowMenu();
+  var pref = PREFS[c.id] || {};
+  var ov = el('div', '');
+  ov.id = 'rowMenu';
+  var sheet = el('div', 'sheet');
+  sheet.innerHTML = '<b>' + esc(convTitle(c)) + '</b>'
+    + '<button data-a="archive">' + (pref.archived ? L('إلغاء الأرشفة', 'Unarchive') : L('أرشفة', 'Archive')) + '</button>'
+    + '<button data-a="clear">' + L('مسح الرسايل', 'Clear messages') + '</button>'
+    + '<button data-a="delete" class="danger">' + L('حذف الشات', 'Delete chat') + '</button>'
+    + '<button data-a="cancel">' + L('إلغاء', 'Cancel') + '</button>';
+  ov.appendChild(sheet);
+  document.body.appendChild(ov);
+  ov.onclick = function (e) { if (e.target === ov) closeRowMenu(); };
+  sheet.querySelectorAll('[data-a]').forEach(function (b) {
+    b.onclick = async function () {
+      var a = b.dataset.a;
+      closeRowMenu();
+      if (a === 'cancel') return;
+      if (a === 'archive') {
+        await setConvPref(c.id, { archived: !pref.archived });
+        toast(pref.archived ? L('رجع للشات', 'Moved back') : L('اتأرشف', 'Archived'));
+        renderChats();
+        return;
+      }
+      if (a === 'clear') {
+        if (!confirm(L('تمسح كل رسايل الشات عندك انت بس؟', 'Clear all messages in this chat for you only?'))) return;
+        await setConvPref(c.id, { cleared_at: new Date().toISOString(), hidden: false });
+        window._msgs = (window._msgs || []).filter(function (m) { return m.conversation_id !== c.id; });
+        toast(L('اتمسح عندك', 'Cleared for you'));
+        renderChats();
+        if (currentConv && currentConv.id === c.id) renderThread();
+        return;
+      }
+      if (a === 'delete') {
+        if (!confirm(L('تحذف الشات من عندك؟ الرسايل هتفضل عند الطرف التاني.', 'Delete this chat for you? The other person keeps their copy.'))) return;
+        await setConvPref(c.id, { hidden: true, archived: false });
+        toast(L('اتحذف عندك', 'Deleted for you'));
+        if (currentConv && currentConv.id === c.id) { currentConv = null; showView('chats'); }
+        renderChats();
+      }
+    };
+  });
+}
+
+function visibleMsgs(cid, arr) {
+  var pref = PREFS[cid];
+  if (!pref || !pref.cleared_at) return arr;
+  var t = new Date(pref.cleared_at).getTime();
+  return arr.filter(function (m) { return new Date(m.created_at).getTime() > t; });
+}
+
 function syncComposer(){
   const ta = document.getElementById("chatInput");
   if (!ta) return;
@@ -1194,7 +1446,7 @@ function syncComposer(){
 }
 async function renderThread(){
   const { data } = await sb.from("messages").select("*").eq("conversation_id", currentConv.id).order("created_at").limit(200);
-  const msgs = data || [];
+  const msgs = visibleMsgs(currentConv.id, data || []);
   threadMsgs = msgs;
   await reloadReactions(msgs);
   const box = $("#threadView");
@@ -1418,6 +1670,11 @@ async function loadPresence(){
     BLOCKS = {};
     (b.data || []).forEach(function(x){ BLOCKS[x.blocked] = 1; });
   } catch(e){}
+  try {
+    var pr = await sb.from("conv_prefs").select("conversation_id,archived,hidden,cleared_at");
+    PREFS = {};
+    (pr.data || []).forEach(function(x){ PREFS[x.conversation_id] = x; });
+  } catch(e){}
 }
 function startPresence(){
   touchPresence();
@@ -1561,6 +1818,13 @@ function renderMembers(){
       if (error) return toast("مش عارف أحظره");
       toast("اتحظر"); await loadAll();
     };
+    attachLongPress(node, async () => {
+      const r0 = await sb.rpc("open_dm", { other: p.id });
+      if (r0.error) return toast(L("مش عارف أفتح المحادثة", "Could not open the chat"));
+      await refreshConvs();
+      const c0 = convs.find(x => x.id === r0.data);
+      if (c0) openRowMenu(c0);
+    });
     node.onclick = async () => {
       const { data, error } = await sb.rpc("open_dm", { other: p.id });
       if (error) return toast("مش عارف أفتح المحادثة");
@@ -1775,7 +2039,9 @@ function renderMe(){
     + rowHTML("خدمة الخلفية", "بتشغّل الاستقبال والتوصيل", perms ? pill(perms.service, "شغالة", "واقفة") : "", "stService", perms && perms.service ? "إيقاف" : "تشغيل")
     + rowHTML("نغمة الإشعارات", "صوت الرسايل من إعدادات أندرويد", "", "stSound", "فتح")
     + rowHTML("صوت المكالمات", "نغمة الرنين واهتزاز المكالمات", "", "stCallSound", "فتح")
-    + rowHTML("إعدادات التطبيق", "كل أذونات Sahret El3eila في شاشة أندرويد", "", "stApp", "فتح");
+    + rowHTML("إعدادات التطبيق", "كل أذونات Sahret El3eila في شاشة أندرويد", "", "stApp", "فتح")
+    + `<div style="margin-top:16px"><label class="f">${L("اللغة", "Language")}</label>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${LANGS.map(function(l){ return '<button class="btn ' + (LANG === l[0] ? 'blue' : 'ghost') + ' small" data-lang="' + l[0] + '">' + l[1] + '</button>'; }).join("")}</div></div>`;
   box.appendChild(st);
 
   const stNotif = st.querySelector("#stNotif");
@@ -1799,6 +2065,7 @@ function renderMe(){
   if (stCallSound) stCallSound.onclick = () => { if (!nativeOpen("callsound")) toast("افتح التطبيق على الأندرويد"); };
   const stApp = st.querySelector("#stApp");
   if (stApp) stApp.onclick = () => { if (!nativeOpen("app")) toast("افتح التطبيق على الأندرويد"); };
+  st.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => setLang(b.dataset.lang));
 
   const inv = el("div", "glass card");
   inv.innerHTML = `<b>الدعوات</b><div class="small" style="margin-top:6px">كل كود بيشيل لحد ٢٥ واحد من العيلة.</div>
@@ -1884,7 +2151,12 @@ function subscribe(){
         const openHere = currentConv && currentConv.id === m.conversation_id && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible";
         try { await sb.rpc(openHere ? "msg_read" : "msg_delivered", { p_ids: [m.id] }); } catch(e){}
       }
-      if (m) { window._msgs = [m].concat(window._msgs || []); renderChats(); }
+      if (m) {
+        window._msgs = [m].concat(window._msgs || []);
+        var pp = PREFS[m.conversation_id];
+        if (pp && pp.hidden) { delete pp.hidden; try { sb.from("conv_prefs").upsert({ user_id: me.id, conversation_id: m.conversation_id, hidden: false }, { onConflict: "user_id,conversation_id" }); } catch(e){} }
+        renderChats();
+      }
       if (currentConv && !$("#threadView").classList.contains("hidden")) { markRead(currentConv.id); await renderThread(); }
       await refreshConvs();
     })
@@ -2410,6 +2682,12 @@ window.alaelaBack = function(){
   } catch(e){ return false; }
 };
 
+document.addEventListener("contextmenu", function (e) {
+  var t = e.target;
+  var tag = t && t.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || (t && t.isContentEditable)) return;
+  e.preventDefault();
+});
 boot();
 </script>
 </body>
