@@ -187,6 +187,12 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   opacity:.55;
 }
 .conv:active,.member:active{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.07))}
+#bgEdit{position:fixed;inset:0;z-index:140;background:rgba(6,8,12,.94);display:flex;align-items:center;justify-content:center;padding:18px}
+#bgEdit .bgedit-box{width:100%;max-width:420px}
+#bgEdit .bgedit-prev{position:relative;width:100%;height:300px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#000}
+#bgEdit .bgedit-prev img{width:100%;height:100%;object-fit:cover;display:block}
+#bgEdit .bgedit-dim{position:absolute;inset:0;background:#000;opacity:.35;pointer-events:none}
+#bgEdit input[type=range]{width:100%;margin-top:10px;accent-color:var(--blue)}
 #rowMenu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
 #rowMenu .sheet{width:100%;background:rgba(20,23,30,.98);border-radius:18px 18px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.14)}
 #rowMenu .sheet b{display:block;text-align:center;font-size:14px;opacity:.8;padding:6px 0 10px}
@@ -834,10 +840,7 @@ $("#filePick").onchange = async (e) => {
     const url = await uploadImage(blob);
     if (url) await sendMessage(null, null, url);
   } else if (fileTarget === "themebg") {
-    const url = await uploadImage(blob);
-    if (!url) return;
-    saveTheme({ bgImg: url });
-    toast("اتغيرت الخلفية");
+    openBgEditor(URL.createObjectURL(blob), blob);
   } else if (fileTarget === "avatar") {
     const sq = await cropSquare(f, 512);
     const url = await uploadImage(sq);
@@ -1284,7 +1287,11 @@ var DICT = {
   "اللي تعرفهم": { en: "Your contacts", fr: "Vos contacts", es: "Tus contactos", tr: "Kişilerin" },
   "اللغة": { en: "Language", fr: "Langue", es: "Idioma", tr: "Dil" },
   "اللغة والشكل": { en: "Language and direction", fr: "Langue et sens", es: "Idioma y dirección", tr: "Dil ve yön" },
-  "سطوع الخلفية": { en: "Background brightness", fr: "Luminosité du fond", es: "Brillo del fondo", tr: "Arka plan parlaklığı" }
+  "سطوع الخلفية": { en: "Background brightness", fr: "Luminosité du fond", es: "Brillo del fondo", tr: "Arka plan parlaklığı" },
+  "تعيين كخلفية": { en: "Set as background", fr: "Définir comme fond", es: "Establecer como fondo", tr: "Arka plan yap" },
+  "تعديل الخلفية": { en: "Edit background", fr: "Modifier le fond", es: "Editar fondo", tr: "Arka planı düzenle" },
+  "الخلفية اتظبطت": { en: "Background applied", fr: "Fond appliqué", es: "Fondo aplicado", tr: "Arka plan uygulandı" },
+  "بيتحفظ...": { en: "Saving...", fr: "Enregistrement...", es: "Guardando...", tr: "Kaydediliyor..." }
 };
 function L(src, fallback) {
   if (LANG === "ar") return src;
@@ -1913,6 +1920,42 @@ function isLightHex(hex){
     return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
   } catch(e){ return false; }
 }
+function closeBgEditor(){ var e=document.getElementById("bgEdit"); if(e) e.remove(); }
+function openBgEditor(srcUrl, blob){
+  closeBgEditor();
+  var cur = Object.assign({}, THEME_DEF, (myProfile && myProfile.theme) || {});
+  var dim0 = typeof cur.bgDim === "number" ? cur.bgDim : 35;
+  var ov = el("div", ""); ov.id = "bgEdit";
+  ov.innerHTML = '<div class="bgedit-box">'
+    + '<div class="bgedit-prev"><img id="bgPrevImg" src="' + srcUrl + '"><div class="bgedit-dim" id="bgPrevDim"></div></div>'
+    + '<label class="f">' + L("سطوع الخلفية", "Background brightness") + '</label>'
+    + '<input id="bgEditRange" type="range" min="0" max="90" value="' + dim0 + '">'
+    + '<div class="row" style="gap:10px;margin-top:16px">'
+    + '<button class="btn blue" id="bgSet" style="flex:1">' + L("تعيين كخلفية", "Set as background") + '</button>'
+    + '<button class="btn ghost" id="bgCancel" style="flex:0 0 auto">' + L("إلغاء", "Cancel") + '</button>'
+    + '</div></div>';
+  document.body.appendChild(ov);
+  var dimEl = document.getElementById("bgPrevDim");
+  var range = document.getElementById("bgEditRange");
+  function paint(){ if (dimEl) dimEl.style.opacity = String((parseInt(range.value, 10) || 0) / 100); }
+  range.oninput = paint;
+  paint();
+  document.getElementById("bgCancel").onclick = function(){ closeBgEditor(); };
+  document.getElementById("bgSet").onclick = async function(){
+    var v = parseInt(range.value, 10) || 0;
+    var btn = document.getElementById("bgSet");
+    btn.disabled = true;
+    btn.textContent = L("بيتحفظ...", "Saving...");
+    var url = null;
+    if (blob) { url = await uploadImage(blob); if (!url) { btn.disabled = false; btn.textContent = L("تعيين كخلفية", "Set as background"); return; } }
+    var patch = { bgDim: v };
+    if (url) patch.bgImg = url;
+    saveTheme(patch);
+    closeBgEditor();
+    showView("me");
+    toast(L("الخلفية اتظبطت", "Background applied"));
+  };
+}
 function applyTheme(t){
   var m = Object.assign({}, THEME_DEF, t || {});
   var r = document.documentElement.style;
@@ -2013,9 +2056,7 @@ function renderMe(){
     + swRow("فقاعاتهم", "other", ["#222b38", "#1f2937", "#3b2f4a", "#2a3b2f", "#3a2b2b", "#e5e7eb"])
     + swRow("الخلفية", "bg", ["#070708", "#0f172a", "#111827", "#1a1a1a", "#0b1a12", "#1e1b4b"])
     + swRow("اللون الأساسي", "accent", ["#5285fa", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6"])
-    + `<div style="margin-top:14px"><label class="f">${L("سطوع الخلفية", "Background brightness")}</label>
-        <input id="bgDim" type="range" min="0" max="90" value="${(typeof cur.bgDim === "number" ? cur.bgDim : 35)}" style="width:100%;margin-top:8px;accent-color:var(--blue)">
-        <div class="small" id="bgDimOut" style="margin-top:4px">${(typeof cur.bgDim === "number" ? cur.bgDim : 35)}%</div></div>`
+    + (cur.bgImg ? `<button class="btn ghost small" id="btnBgEdit" style="margin-top:14px">${L("تعديل الخلفية", "Edit background")}</button>` : "")
     + `<button class="btn ghost small" id="btnBgImg" style="margin-top:14px">صورة خلفية من جهازك</button>
        <button class="btn ghost small" id="btnThemeReset" style="margin-top:8px">رجّع الافتراضي</button>`;
   box.appendChild(th);
@@ -2027,18 +2068,8 @@ function renderMe(){
     saveTheme(patch);
     renderMe();
   });
-  const dim = th.querySelector("#bgDim");
-  if (dim) {
-    dim.oninput = function () {
-      const v = parseInt(this.value, 10) || 0;
-      const out = document.getElementById("bgDimOut"); if (out) out.textContent = v + "%";
-      applyTheme(Object.assign({}, THEME_DEF, myProfile.theme || {}, { bgDim: v }));
-    };
-    dim.onchange = function () {
-      const v = parseInt(this.value, 10) || 0;
-      saveTheme({ bgDim: v });
-    };
-  }
+  const be = th.querySelector("#btnBgEdit");
+  if (be) be.onclick = () => { const cu = Object.assign({}, THEME_DEF, myProfile.theme || {}); if (cu.bgImg) openBgEditor(cu.bgImg, null); };
   const bb = th.querySelector("#btnBgImg"); if (bb) bb.onclick = () => { fileTarget = "themebg"; $("#filePick").click(); };
   const br = th.querySelector("#btnThemeReset"); if (br) br.onclick = () => { saveTheme(Object.assign({}, THEME_DEF)); renderMe(); };
   const st = el("div", "glass card");
