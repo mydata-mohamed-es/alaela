@@ -596,7 +596,8 @@ async function checkPendingCalls(){
   } catch(e){}
 }
 async function bootAfterLogin(){
-  me = (await sb.auth.getUser()).data.user;
+  try { me = (await sb.auth.getUser()).data.user; } catch(e){ me = null; }
+  if (!me) { try { await sb.auth.signOut(); } catch(e){} showAuth(); return; }
   const { data } = await sb.from("profiles").select("*").eq("id", me.id).maybeSingle();
   if (!data) {
     $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.remove("hidden"); $("#mainScreen").classList.add("hidden");
