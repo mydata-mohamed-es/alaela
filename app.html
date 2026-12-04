@@ -2079,63 +2079,84 @@ function setSpeaker(on){
 }
 function toggleSpeaker(){ if (call) setSpeaker(!call.speaker); }
 async function flipCam(){
-  if (!call || call.kind !== "video" || !call.local) return;
+  if (!call || call.kind !== "video" || !call.local) { toast("مفيش مكالمة فيديو شغالة"); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("الجهاز مش بيدعم تبديل الكاميرا"); return; }
   if (call._flipping) return;
   call._flipping = true;
-  try {
-    if (!call.facing) call.facing = "user";
-    var next = call.facing === "user" ? "environment" : "user";
-    var oldTrack = call.local.getVideoTracks()[0] || null;
-    var vt = null;
+  var oldTrack = call.local.getVideoTracks()[0] || null;
+  var st = (oldTrack && oldTrack.getSettings) ? oldTrack.getSettings() : {};
+  var curFacing = st.facingMode || call.facing || "user";
+  var want = (curFacing === "environment") ? "user" : "environment";
+  var wantName = want === "environment" ? "الخلفية" : "الأمامية";
+  var vt = null;
+  var VC = { width: { ideal: 640 }, height: { ideal: 480 } };
 
+  function stopOld() { try { if (oldTrack) oldTrack.stop(); } catch(e){} }
+  function openWith(c) {
+    return navigator.mediaDevices.getUserMedia({ audio: false, video: c }).then(function(s2){
+      return s2.getVideoTracks()[0];
+    });
+  }
+
+  try {
+    // 1) some devices can switch in place
     if (oldTrack && oldTrack.applyConstraints) {
       try {
-        await oldTrack.applyConstraints({ facingMode: next });
-        var st0 = oldTrack.getSettings ? oldTrack.getSettings() : {};
-        if (st0 && st0.facingMode === next) {
-          call.facing = next;
-          toast("اتبدلت الكاميرا");
+        await oldTrack.applyConstraints({ facingMode: want });
+        var now = oldTrack.getSettings ? oldTrack.getSettings() : {};
+        if (now && now.facingMode === want) {
+          call.facing = want;
+          toast("الكاميرا " + wantName);
           return;
         }
       } catch(e){}
     }
 
-    try { if (oldTrack) oldTrack.stop(); } catch(e){}
-
+    // 2) pick the other physical camera by deviceId (most reliable inside a WebView)
+    var vids = [];
     try {
-      var s1 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: next, width: { ideal: 640 }, height: { ideal: 480 } } });
-      vt = s1.getVideoTracks()[0];
-    } catch(e1){}
-
-    if (!vt) {
-      try {
-        var devs = await navigator.mediaDevices.enumerateDevices();
-        var vids = devs.filter(function(d){ return d.kind === "videoinput"; });
-        var curId = oldTrack && oldTrack.getSettings ? oldTrack.getSettings().deviceId : null;
-        var other = null;
-        for (var vi = 0; vi < vids.length; vi++) { if (vids[vi].deviceId && vids[vi].deviceId !== curId) { other = vids[vi]; break; } }
-        if (other) {
-          var s2 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: other.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } } });
-          vt = s2.getVideoTracks()[0];
-        }
-      } catch(e2){}
+      var devs = await navigator.mediaDevices.enumerateDevices();
+      vids = devs.filter(function(d){ return d.kind === "videoinput"; });
+    } catch(e){}
+    var curId = st.deviceId || null;
+    var pick = null;
+    for (var i = 0; i < vids.length; i++) {
+      var d = vids[i];
+      if (!d.deviceId || d.deviceId === curId) continue;
+      var l = String(d.label || "").toLowerCase();
+      var isBack = l.indexOf("back") >= 0 || l.indexOf("rear") >= 0 || l.indexOf("environment") >= 0;
+      var isFront = l.indexOf("front") >= 0 || l.indexOf("user") >= 0 || l.indexOf("face") >= 0;
+      if ((want === "environment" && isBack) || (want === "user" && isFront)) { pick = d; break; }
+    }
+    if (!pick) {
+      for (var j = 0; j < vids.length; j++) {
+        if (vids[j].deviceId && vids[j].deviceId !== curId) { pick = vids[j]; break; }
+      }
     }
 
+    // 3) release the current camera first: Android hands out one at a time
+    stopOld();
+    if (pick) {
+      try { vt = await openWith({ deviceId: { exact: pick.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }); } catch(e){}
+    }
+    if (!vt) { try { vt = await openWith(Object.assign({ facingMode: want }, VC)); } catch(e){} }
+    if (!vt) { try { vt = await openWith(Object.assign({ facingMode: { exact: want } }, VC)); } catch(e){} }
+
     if (!vt) {
-      try {
-        var s3 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: call.facing, width: { ideal: 640 }, height: { ideal: 480 } } });
-        var back = s3.getVideoTracks()[0];
-        if (back && call && call.local) {
-          call.local.addTrack(back);
-          if (call.pc) {
-            var ss = call.pc.getSenders();
-            for (var i2 = 0; i2 < ss.length; i2++) { if (ss[i2].track && ss[i2].track.kind === "video") { await ss[i2].replaceTrack(back); break; } }
+      // 4) nothing worked: bring the old camera back so the call keeps working
+      var back = null;
+      try { back = await openWith(Object.assign({ facingMode: curFacing }, VC)); } catch(e){}
+      if (back && call && call.local) {
+        call.local.addTrack(back);
+        if (call.pc) {
+          var ss = call.pc.getSenders();
+          for (var k = 0; k < ss.length; k++) {
+            if (ss[k].track && ss[k].track.kind === "video") { try { await ss[k].replaceTrack(back); } catch(e){} break; }
           }
-          var lv0 = document.getElementById("localVideo");
-          if (lv0) { lv0.srcObject = call.local; try { lv0.play(); } catch(e){} }
         }
-      } catch(e3){}
+        var lv0 = document.getElementById("localVideo");
+        if (lv0) { lv0.srcObject = call.local; try { lv0.play(); } catch(e){} }
+      }
       toast("الكاميرا التانية مش متاحة على الجهاز ده");
       return;
     }
@@ -2145,22 +2166,27 @@ async function flipCam(){
     if (call.pc) {
       var senders = call.pc.getSenders();
       var swapped = false;
-      for (var i = 0; i < senders.length; i++) {
-        if (senders[i].track && senders[i].track.kind === "video") { await senders[i].replaceTrack(vt); swapped = true; break; }
+      for (var m = 0; m < senders.length; m++) {
+        if (senders[m].track && senders[m].track.kind === "video") {
+          try { await senders[m].replaceTrack(vt); swapped = true; } catch(e){}
+          break;
+        }
       }
       if (!swapped) { try { call.pc.addTrack(vt, call.local); } catch(e){} }
     }
     try { if (oldTrack) call.local.removeTrack(oldTrack); } catch(e){}
     try { call.local.addTrack(vt); } catch(e){}
-    call.facing = next;
+    var real = (vt.getSettings && vt.getSettings().facingMode) || want;
+    call.facing = real;
     var lv = document.getElementById("localVideo");
     if (lv) { lv.srcObject = call.local; try { lv.play(); } catch(e){} }
-    toast("اتبدلت الكاميرا");
+    toast("الكاميرا " + (real === "environment" ? "الخلفية" : "الأمامية"));
+  } catch (e) {
+    toast("مش عارف أبدل الكاميرا");
   } finally {
     if (call) call._flipping = false;
   }
 }
-
 async function acceptCall(){
   if (!call) return;
   stopRing();
@@ -2219,20 +2245,6 @@ function toggleCam(){
   t.enabled = !t.enabled;
   $("#btnCam").classList.toggle("on", !t.enabled);
 }
-async function flipCam(){
-  if (!call || !call.local || call.kind !== "video") return;
-  var cur = call.local.getVideoTracks()[0];
-  var facing = (cur && cur.getSettings().facingMode === "environment") ? "user" : "environment";
-  try {
-    var ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } } });
-    var nt = ns.getVideoTracks()[0];
-    var sender = call.pc.getSenders().filter(function(s){ return s.track && s.track.kind === "video"; })[0];
-    if (sender) await sender.replaceTrack(nt);
-    if (cur) { call.local.removeTrack(cur); cur.stop(); }
-    call.local.addTrack(nt);
-    $("#localVideo").srcObject = call.local;
-  } catch(e) { toast("مش عارف أبدل الكاميرا"); }
-}
 $("#btnCallVoice").onclick = function(){ startCall("voice"); };
 $("#btnCallVideo").onclick = function(){ startCall("video"); };
 $("#btnAccept").onclick = function(){ acceptCall(); };
@@ -2243,7 +2255,6 @@ $("#btnCam").onclick = function(){ toggleCam(); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 $("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
 $("#btnMin").onclick = function(){ minimizeCall(); };
-$("#btnFlip").onclick = function(){ flipCam(); };
 
 
 /* ---------- app update check ---------- */
