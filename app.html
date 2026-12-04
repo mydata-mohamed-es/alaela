@@ -111,8 +111,24 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 .bubble .who{font-size:11px;opacity:.7;margin-bottom:3px}
 .bubble img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .bubble .stamp{font-size:10.5px;opacity:.55;margin-top:4px;text-align:left}
-#sendbar{display:flex;gap:8px;padding:10px 12px 14px;align-items:center}
-#sendbar input{flex:1;border-radius:22px}
+#sendbar{display:flex;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));align-items:flex-end}
+#inputBar{flex:1;min-width:0;display:flex;align-items:flex-end;gap:2px;padding:3px 6px;border-radius:24px;
+  background:linear-gradient(180deg,rgba(38,46,60,.96),rgba(18,23,32,.96));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.45)}
+#inputBar .inbtn{width:34px;height:36px;flex:0 0 auto;border:0;background:none;color:#cfe0f5;font-size:19px;
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;font-family:inherit}
+#inputBar .inbtn:active{background:rgba(255,255,255,.10)}
+#chatInput{flex:1;min-width:0;background:none;border:0;outline:none;color:#f2f6fb;font-family:inherit;font-size:15px;
+  line-height:20px;padding:8px 4px;max-height:110px;min-height:36px;resize:none;overflow-y:auto;text-align:start}
+#chatInput::placeholder{color:#8b98ab;opacity:1}
+.roundbtn{width:46px;height:46px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));color:#eef3fb;font-size:19px;
+  display:grid;place-items:center;cursor:pointer}
+.roundbtn:active{transform:translateY(1px)}
+.roundbtn.send{background:linear-gradient(180deg,var(--blue) 0%,var(--blue-deep) 100%);color:#fff;
+  border-color:rgba(146,238,255,.55);box-shadow:0 8px 22px rgba(82,133,250,.55), 0 0 18px rgba(146,238,255,.35), inset 0 1px 0 rgba(255,255,255,.45)}
+.roundbtn.hidden{display:none}
 .iconbtn{width:44px;height:44px;flex:0 0 auto;border-radius:50%;border:1px solid var(--stroke);
   background:rgba(255,255,255,.07);color:#fff;font-size:19px;display:grid;place-items:center}
 .iconbtn.send{background:#fff;color:#0b0b0c;border-color:#fff}
@@ -289,11 +305,7 @@ body{
 .stickerpick .grid button{background:rgba(41,50,65,.85);border:1px solid rgba(226,233,241,.12);border-radius:14px;padding:6px;height:74px;display:flex;align-items:center;justify-content:center}
 .stickerpick .grid svg,.stickerpick .grid img{max-width:100%;max-height:60px}
 .eye{background:none;border:0;color:#92eeff;font-size:16px;padding:6px;cursor:pointer;font-family:inherit}
-#sendbar input{
-  background:linear-gradient(180deg,rgba(38,46,60,.96),rgba(18,23,32,.96));
-  border:1px solid rgba(255,255,255,.16);color:#f2f6fb;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.45);
-}
+
 #bottomnav{
   background:linear-gradient(180deg,rgba(34,42,56,.94),rgba(10,13,19,.96));
   border:1px solid rgba(255,255,255,.16);
@@ -1168,6 +1180,18 @@ async function sendVoice(blob, ms){
   await refreshConvs();
 }
 
+function syncComposer(){
+  const ta = document.getElementById("chatInput");
+  if (!ta) return;
+  ta.style.height = "auto";
+  const h = Math.min(ta.scrollHeight, 110);
+  ta.style.height = Math.max(h, 36) + "px";
+  const has = !!String(ta.value || "").trim();
+  const mic = document.getElementById("btnMic");
+  const send = document.getElementById("btnSend");
+  if (mic) mic.classList.toggle("hidden", has);
+  if (send) send.classList.toggle("hidden", !has);
+}
 async function renderThread(){
   const { data } = await sb.from("messages").select("*").eq("conversation_id", currentConv.id).order("created_at").limit(200);
   const msgs = data || [];
@@ -1176,8 +1200,7 @@ async function renderThread(){
   const box = $("#threadView");
   box.innerHTML = `<div id="msgs"></div>
     <div id="replybar" class="replybar hidden"></div>
-    <div id="sendbar"><button class="iconbtn" id="btnEmoji">😊</button><button class="iconbtn" id="btnSticker">☺</button><button class="iconbtn" id="btnChatPhoto">📷</button>
-      <input id="chatInput" placeholder="اكتب رسالة..."><button class="iconbtn" id="btnMic">🎤</button><button class="iconbtn send" id="btnSend">➤</button></div>
+    <div id="sendbar"><div id="inputBar"><button class="inbtn" id="btnEmoji" aria-label="إيموجي">😊</button><button class="inbtn" id="btnSticker" aria-label="ستيكر">☺</button><textarea id="chatInput" rows="1" placeholder="اكتب رسالة..." autocomplete="off"></textarea><button class="inbtn" id="btnChatPhoto" aria-label="صورة">📷</button></div><button class="roundbtn" id="btnMic" aria-label="تسجيل">🎤</button><button class="roundbtn send hidden" id="btnSend" aria-label="إرسال">➤</button></div>
     <div id="recBar" class="hidden"><span id="recDot"></span><span id="recTime">0:00</span><button class="rbtn" id="recCancel">✕</button><button class="rbtn send" id="recSend">➤</button></div>`;
   const mbox = $("#msgs");
   const hidden = hiddenForMe();
@@ -1190,9 +1213,10 @@ async function renderThread(){
   $("#btnChatPhoto").onclick = () => { fileTarget = "chat"; $("#filePick").click(); };
   $("#btnSticker").onclick = openStickerPicker;
   $("#btnEmoji").onclick = () => openEmojiPanel("chat");
-  $("#btnSend").onclick = () => sendMessage($("#chatInput").value.trim(), null);
-  $("#chatInput").onkeydown = e => { if (e.key === "Enter") $("#btnSend").click(); };
-  $("#chatInput").oninput = function(){ if (this.value.trim()) sendTyping(currentConv && currentConv.id); };
+  $("#btnSend").onclick = () => { sendMessage($("#chatInput").value.trim(), null); syncComposer(); };
+  $("#chatInput").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#btnSend").click(); } };
+  $("#chatInput").oninput = function(){ syncComposer(); if (this.value.trim()) sendTyping(currentConv && currentConv.id); };
+  syncComposer();
   $("#btnMic").onclick = startRec;
   const rc = document.getElementById("recCancel"), rs = document.getElementById("recSend");
   if (rc) rc.onclick = () => stopRec(true);
@@ -1349,6 +1373,7 @@ async function sendMessage(text, imageUrl, sticker){
   if (!currentConv) return;
   if (!text && !imageUrl && !sticker) return;
   const inp = $("#chatInput"); if (inp) inp.value = "";
+  syncComposer();
   const rid = replyTo ? replyTo.id : null;
   replyTo = null; renderReplyBar();
   const item = { temp_id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
