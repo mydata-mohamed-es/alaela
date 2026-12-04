@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<title>Sahra</title>
+<title>Sahret El3eila</title>
 <style>
 :root{
   --glass: rgba(255,255,255,.07);
@@ -149,6 +149,9 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 #callName{font-size:21px;font-weight:800}
 #callKind{font-size:12.5px;color:rgba(255,255,255,.55)}
 #callStatus{font-size:14px;color:rgba(255,255,255,.85);min-height:19px;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
+.pill.ok{background:rgba(34,197,94,.16);color:#4ade80}
+.pill.no{background:rgba(239,68,68,.16);color:#f87171}
 #localVideo{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:92px;height:128px;
   object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.28);z-index:3;background:#111}
 #localVideo.hidden{display:none}
@@ -404,7 +407,7 @@ body{
   <section id="authScreen" class="screen">
     <div class="brand">
       <div class="logo"><img src="data:image/png;base64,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" alt=""></div>
-      <h1>Sahra</h1>
+      <h1>Sahret El3eila</h1>
       <div class="small">دردشة وفيد خاص بالعائلة</div>
     </div>
     <div class="glass card" style="margin:0">
@@ -1401,6 +1404,24 @@ function startPresence(){
     if (document.visibilityState === "visible") { touchPresence(); }
   });
 }
+function nativePerms(){
+  try {
+    if (window.AndroidApp && window.AndroidApp.permStatus) return JSON.parse(window.AndroidApp.permStatus());
+  } catch(e){}
+  return null;
+}
+function nativeOpen(kind){
+  try { if (window.AndroidApp && window.AndroidApp.openSetting) { window.AndroidApp.openSetting(kind); return true; } } catch(e){}
+  return false;
+}
+function nativeReqPerms(){
+  try { if (window.AndroidApp && window.AndroidApp.requestPerms) { window.AndroidApp.requestPerms(); return true; } } catch(e){}
+  return false;
+}
+function nativeBg(on){
+  try { if (window.AndroidApp && window.AndroidApp.setBg) { window.AndroidApp.setBg(!!on); return true; } } catch(e){}
+  return false;
+}
 function nativeSession(){
   try {
     if (!window.AndroidApp || !window.AndroidApp.setSession) return;
@@ -1529,7 +1550,7 @@ async function makeInvite(target){
   const { data, error } = await sb.rpc("new_invite", { p_name: (nm || "").trim() || null });
   if (error) { toast("مش عارف أعمل كود"); return; }
   const out = $(target || "#inviteOut") || $("#meInvites") || $("#inviteOut");
-  const text = "انضم لـ «Sahra» 🏡" + ((nm || "").trim() ? "\nاسمك عندنا: " + nm.trim() : "") + "\nنزّل التطبيق من اللينك واكتب الكود: " + data;
+  const text = "انضم لـ «Sahret El3eila» 🏡" + ((nm || "").trim() ? "\nاسمك عندنا: " + nm.trim() : "") + "\nنزّل التطبيق من اللينك واكتب الكود: " + data;
   const html = `<div class="code">${esc(data)}</div>
     <div class="row" style="margin-top:10px;gap:8px">
       <button class="btn small" id="btnCopy">نسخ</button>
@@ -1681,7 +1702,7 @@ function renderMe(){
   const box = $("#meView"); box.innerHTML = "";
   const c = el("div", "glass card");
   c.innerHTML = `<div class="row"><div class="avatar" style="width:56px;height:56px;font-size:28px">${avHTML(myProfile)}</div>
-      <div><b style="font-size:18px">${esc(myProfile.nickname)}</b><div class="small">عضو في Sahra</div></div></div>
+      <div><b style="font-size:18px">${esc(myProfile.nickname)}</b><div class="small">عضو في Sahret El3eila</div></div></div>
     <button class="btn ghost small" id="btnAvatar" style="margin-top:12px">تغيير الصورة</button>
     <div style="margin-top:16px"><label class="f">غيّر الإيموجي بتاعك</label>
       <div class="row" style="flex-wrap:wrap;gap:6px">${["🙂","😎","🧔","👩","👨‍🦱","👵","👴","🧑‍🎓","👧","👦","🦁","🌸","⚽","🎨","💻","☕"].map(e=>`<button class="btn ghost small" data-emoji="${e}" style="padding:6px 10px">${e}</button>`).join("")}<button class="btn ghost small" id="btnMoreEmoji" style="padding:6px 10px">😊 المزيد</button></div></div>`;
@@ -1713,8 +1734,49 @@ function renderMe(){
   });
   const bb = th.querySelector("#btnBgImg"); if (bb) bb.onclick = () => { fileTarget = "themebg"; $("#filePick").click(); };
   const br = th.querySelector("#btnThemeReset"); if (br) br.onclick = () => { saveTheme(Object.assign({}, THEME_DEF)); renderMe(); };
+  const st = el("div", "glass card");
+  const perms = nativePerms();
+  const pill = (ok, on, off) => `<span class="pill ${ok ? "ok" : "no"}">${ok ? on : off}</span>`;
+  const rowHTML = (title, sub, status, btnId, btnText) => `<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px;gap:10px">
+      <div style="flex:1"><b style="font-size:14px">${title}</b><div class="small">${sub}</div></div>
+      ${status || ""}${btnText ? `<button class="btn ghost small" id="${btnId}" style="padding:6px 10px">${btnText}</button>` : ""}</div>`;
+  st.innerHTML = `<b>الإعدادات والأذونات</b>
+    <div class="small" style="margin-top:6px">كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.</div>`
+    + (perms ? "" : `<div class="small" style="margin-top:10px;color:#ffb27a">الأزرار دي بتشتغل جوه تطبيق Sahret El3eila على الأندرويد. على المتصفح هتظهر بس من غير تحكم.</div>`)
+    + rowHTML("الإشعارات", "عشان توصلك الرسايل والمكالمات", perms ? pill(perms.notif, "مفعّلة", "مقفولة") : "", "stNotif", "فتح")
+    + rowHTML("المايك", "للمكالمات والرسايل الصوتية", perms ? pill(perms.mic, "مسموح", "مرفوض") : "", "stMic", perms && perms.mic ? "إعدادات" : "سماح")
+    + rowHTML("الكاميرا", "لمكالمات الفيديو", perms ? pill(perms.cam, "مسموح", "مرفوض") : "", "stCam", perms && perms.cam ? "إعدادات" : "سماح")
+    + rowHTML("التشغيل في الخلفية", "عشان يوصلك جديد وانت بره التطبيق", perms ? pill(perms.battery, "مسموح", "مقيّد") : "", "stBattery", "فتح")
+    + rowHTML("خدمة الخلفية", "بتشغّل الاستقبال والتوصيل", perms ? pill(perms.service, "شغالة", "واقفة") : "", "stService", perms && perms.service ? "إيقاف" : "تشغيل")
+    + rowHTML("نغمة الإشعارات", "صوت الرسايل من إعدادات أندرويد", "", "stSound", "فتح")
+    + rowHTML("صوت المكالمات", "نغمة الرنين واهتزاز المكالمات", "", "stCallSound", "فتح")
+    + rowHTML("إعدادات التطبيق", "كل أذونات Sahret El3eila في شاشة أندرويد", "", "stApp", "فتح");
+  box.appendChild(st);
+
+  const stNotif = st.querySelector("#stNotif");
+  if (stNotif) stNotif.onclick = () => { if (!nativeOpen("notif")) toast("افتح التطبيق على الأندرويد"); };
+  const stMic = st.querySelector("#stMic");
+  if (stMic) stMic.onclick = () => { if (!perms || !perms.mic) { if (!nativeReqPerms()) toast("افتح التطبيق على الأندرويد"); else setTimeout(renderMe, 1200); } else if (!nativeOpen("mic")) toast("افتح التطبيق على الأندرويد"); };
+  const stCam = st.querySelector("#stCam");
+  if (stCam) stCam.onclick = () => { if (!perms || !perms.cam) { if (!nativeReqPerms()) toast("افتح التطبيق على الأندرويد"); else setTimeout(renderMe, 1200); } else if (!nativeOpen("camera")) toast("افتح التطبيق على الأندرويد"); };
+  const stBattery = st.querySelector("#stBattery");
+  if (stBattery) stBattery.onclick = () => { if (!nativeOpen("battery")) toast("افتح التطبيق على الأندرويد"); };
+  const stService = st.querySelector("#stService");
+  if (stService) stService.onclick = () => {
+    if (!perms) return toast("افتح التطبيق على الأندرويد");
+    if (!nativeBg(!perms.service)) return toast("افتح التطبيق على الأندرويد");
+    toast(perms.service ? "خدمة الخلفية وقفت" : "خدمة الخلفية اشتغلت");
+    setTimeout(renderMe, 900);
+  };
+  const stSound = st.querySelector("#stSound");
+  if (stSound) stSound.onclick = () => { if (!nativeOpen("sound")) toast("افتح التطبيق على الأندرويد"); };
+  const stCallSound = st.querySelector("#stCallSound");
+  if (stCallSound) stCallSound.onclick = () => { if (!nativeOpen("callsound")) toast("افتح التطبيق على الأندرويد"); };
+  const stApp = st.querySelector("#stApp");
+  if (stApp) stApp.onclick = () => { if (!nativeOpen("app")) toast("افتح التطبيق على الأندرويد"); };
+
   const inv = el("div", "glass card");
-  inv.innerHTML = `<b>الدعوات</b><div class="small" style="margin-top:6px">كل كود بيستخدم مرة واحدة.</div>
+  inv.innerHTML = `<b>الدعوات</b><div class="small" style="margin-top:6px">كل كود بيشيل لحد ٢٥ واحد من العيلة.</div>
     <button class="btn blue small" id="btnInvite2" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px;margin-inline-end:4px"><path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/></svg> اعمل كود دعوة</button><div id="meInvites" style="margin-top:12px"></div>`;
   box.appendChild(inv);
   $("#btnInvite2").onclick = () => makeInvite("#meInvites");
@@ -1769,7 +1831,7 @@ function showView(v){
   ["feed","chats","thread","members","me"].forEach(x => $("#" + x + "View").classList.toggle("hidden", x !== v));
   $("#bottomnav").classList.toggle("hidden", v === "thread");
   document.querySelectorAll("#bottomnav button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  const titles = { feed:"الفيد", chats:"Sahra", members:"العائلة", me:"حسابي" };
+  const titles = { feed:"الفيد", chats:"Sahret El3eila", members:"العائلة", me:"حسابي" };
   if (titles[v]) $("#topTitle").textContent = titles[v];
   const back = $("#btnBack");
   if (back) back.classList.toggle("hidden", v !== "thread");
