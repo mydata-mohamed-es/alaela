@@ -375,6 +375,25 @@ body{
 @keyframes rp{50%{opacity:.25}}
 #recTime{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;flex:1}
 #recBar .rbtn{width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;font-size:16px;flex:0 0 auto}
+
+/* theme, slimmer bubbles, call float + pip */
+:root{--my-bubble:#5f8ffb;--my-ink:#ffffff;--other-bubble:#222b38;--other-ink:#eef3fb;--accent:#5285fa;--app-bg:#070708}
+.bubble{max-width:74%!important;padding:6px 10px!important;border-radius:14px!important;font-size:15px!important;line-height:1.45!important}
+.bubble .stamp{margin-top:2px}
+.bubble.mine{background:var(--my-bubble)!important;color:var(--my-ink)!important;border-color:transparent!important;box-shadow:0 6px 16px rgba(0,0,0,.35)!important}
+.bubble:not(.mine){background:var(--other-bubble)!important;color:var(--other-ink)!important}
+.bubble:not(.mine) .stamp{color:inherit}
+#bg{background-color:var(--app-bg,#070708)}
+#bg.has-bgimg{background-image:var(--app-bg-img)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+.themesw{width:30px;height:30px;border-radius:9px;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+.themesw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#callFloat{position:fixed;left:14px;bottom:96px;width:104px;height:150px;border-radius:16px;overflow:hidden;z-index:79;background:#111214;box-shadow:0 12px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
+#callFloat.hidden{display:none}
+#callFloat video{display:block!important;width:100%;height:100%;object-fit:cover;position:static}
+#callFloat .cf-name{position:absolute;top:6px;right:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#callFloat .cf-time{position:absolute;bottom:6px;left:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+#callScreen.pip #callBtns,#callScreen.pip #callGlass{display:none!important}
+#callScreen.pip #remoteVideo{position:static;width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -450,6 +469,7 @@ body{
   </main>
 </div>
 
+<div id="callFloat" class="hidden"><div class="cf-name" id="cfName"></div><div class="cf-time" id="cfTime"></div></div>
 <div id="callScreen" class="hidden">
   <video id="remoteVideo" class="hidden" autoplay playsinline></video>
   <div id="callGlass">
@@ -463,6 +483,7 @@ body{
     <button class="cbtn hidden" id="btnMute" title="كتم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
     <button class="cbtn hidden" id="btnCam" title="كاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/></svg></button>
     <button class="cbtn hidden" id="btnFlip" title="تبديل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a8 8 0 0 1 14-2M20 16a8 8 0 0 1-14 2"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></button>
+    <button class="cbtn hidden" id="btnMin" title="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
     <button class="cbtn danger hidden" id="btnHangup" title="إنهاء"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
     <button class="cbtn ok hidden" id="btnAccept" title="رد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
     <button class="cbtn hidden" id="btnSpeaker" title="السماعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3.5L12 19V5L7.5 9H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.8 7a7 7 0 0 1 0 10"/></svg></button>
@@ -622,6 +643,7 @@ async function bootAfterLogin(){
     return;
   }
   myProfile = data;
+  applyTheme(myProfile.theme);
   if (myProfile.banned) { showBanned(); return; }
   if (!myProfile.approved) { showPending(); return; }
   $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.remove("hidden");
@@ -770,6 +792,11 @@ $("#filePick").onchange = async (e) => {
   } else if (fileTarget === "sticker") {
     const url = await uploadImage(blob);
     if (url) await sendMessage(null, null, url);
+  } else if (fileTarget === "themebg") {
+    const url = await uploadImage(blob);
+    if (!url) return;
+    saveTheme({ bgImg: url });
+    toast("اتغيرت الخلفية");
   } else if (fileTarget === "avatar") {
     const sq = await cropSquare(f, 512);
     const url = await uploadImage(sq);
@@ -1496,6 +1523,92 @@ async function adminRename(id){
 }
 
 /* ---------- me ---------- */
+/* ---------- theme ---------- */
+var THEME_DEF = { mine: "#5f8ffb", mineInk: "#ffffff", other: "#222b38", otherInk: "#eef3fb", accent: "#5285fa", bg: "#070708", bgImg: "" };
+function isLightHex(hex){
+  try {
+    var h = String(hex).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  } catch(e){ return false; }
+}
+function applyTheme(t){
+  var m = Object.assign({}, THEME_DEF, t || {});
+  var r = document.documentElement.style;
+  r.setProperty("--my-bubble", m.mine);
+  r.setProperty("--my-ink", m.mineInk);
+  r.setProperty("--other-bubble", m.other);
+  r.setProperty("--other-ink", m.otherInk);
+  r.setProperty("--accent", m.accent);
+  r.setProperty("--blue", m.accent);
+  r.setProperty("--app-bg", m.bg);
+  var bg = document.getElementById("bg");
+  if (bg) {
+    if (m.bgImg) { r.setProperty("--app-bg-img", 'url("' + m.bgImg + '")'); bg.classList.add("has-bgimg"); }
+    else { bg.classList.remove("has-bgimg"); }
+  }
+}
+function saveTheme(patch){
+  if (!myProfile) return;
+  var t = Object.assign({}, THEME_DEF, myProfile.theme || {}, patch || {});
+  myProfile.theme = t;
+  applyTheme(t);
+  sb.from("profiles").update({ theme: t }).eq("id", me.id).then(function(r){ if (r.error) toast("مش عارف أحفظ المظهر"); });
+}
+
+/* ---------- call float / pip ---------- */
+function nativeCalling(on, video){ try { if (window.AndroidCall && window.AndroidCall.calling) window.AndroidCall.calling(!!on, !!video); } catch(e){} }
+function nativePip(on){ try { if (window.AndroidCall && window.AndroidCall.pip) window.AndroidCall.pip(!!on); } catch(e){} }
+window.alaelaPip = function(active){
+  try {
+    var cs = document.getElementById("callScreen");
+    if (!cs) return;
+    cs.classList.toggle("pip", !!active);
+    if (active && call) cs.classList.remove("hidden");
+  } catch(e){}
+};
+function syncFloat(){
+  if (!call) return;
+  var p = profOf(call.peerId);
+  var n = document.getElementById("cfName"); if (n) n.textContent = p.nickname || "";
+  var t = document.getElementById("cfTime");
+  if (t) t.textContent = call.startedAt ? fmtDur(Math.floor((Date.now() - call.startedAt) / 1000)) : "بيرن...";
+}
+function minimizeCall(){
+  if (!call) return;
+  var f = document.getElementById("callFloat");
+  var rv = document.getElementById("remoteVideo");
+  if (f && rv && call.kind === "video" && call.remoteOn) { rv.classList.remove("hidden"); f.appendChild(rv); }
+  if (f) { f.classList.remove("hidden"); f.onclick = restoreCall; }
+  var cs = document.getElementById("callScreen");
+  if (cs) cs.classList.add("hidden");
+  syncFloat();
+  clearInterval(window._cfTick);
+  window._cfTick = setInterval(syncFloat, 1000);
+}
+function restoreCall(){
+  if (!call) return;
+  clearInterval(window._cfTick); window._cfTick = null;
+  var f = document.getElementById("callFloat");
+  var rv = document.getElementById("remoteVideo");
+  if (f) f.classList.add("hidden");
+  if (f && rv && rv.parentNode === f) { var cs = document.getElementById("callScreen"); if (cs) cs.insertBefore(rv, cs.firstChild); }
+  renderCall();
+}
+function stopCallUiExtras(){
+  clearInterval(window._cfTick); window._cfTick = null;
+  var f = document.getElementById("callFloat");
+  var rv = document.getElementById("remoteVideo");
+  if (f) f.classList.add("hidden");
+  if (f && rv && rv.parentNode === f) { var cs = document.getElementById("callScreen"); if (cs) cs.insertBefore(rv, cs.firstChild); }
+  var cs2 = document.getElementById("callScreen");
+  if (cs2) cs2.classList.remove("pip");
+}
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "hidden" && call && call.startedAt) nativePip(true);
+});
+
 function renderMe(){
   const box = $("#meView"); box.innerHTML = "";
   const c = el("div", "glass card");
@@ -1511,6 +1624,27 @@ function renderMe(){
   });
   const bme = c.querySelector("#btnMoreEmoji");
   if (bme) bme.onclick = () => openEmojiPanel("profile");
+  const cur = Object.assign({}, THEME_DEF, myProfile.theme || {});
+  const swRow = (label, key, list) => `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`;
+  const th = el("div", "glass card");
+  th.innerHTML = `<b>المظهر</b><div class="small" style="margin-top:6px">ألوان الشات والخلفية بتاعتك انت بس، وبتتحفظ مع حسابك.</div>`
+    + swRow("فقاعاتي", "mine", ["#5f8ffb", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6", "#64748b", "#111827"])
+    + swRow("فقاعاتهم", "other", ["#222b38", "#1f2937", "#3b2f4a", "#2a3b2f", "#3a2b2b", "#e5e7eb"])
+    + swRow("الخلفية", "bg", ["#070708", "#0f172a", "#111827", "#1a1a1a", "#0b1a12", "#1e1b4b"])
+    + swRow("اللون الأساسي", "accent", ["#5285fa", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6"])
+    + `<button class="btn ghost small" id="btnBgImg" style="margin-top:14px">صورة خلفية من جهازك</button>
+       <button class="btn ghost small" id="btnThemeReset" style="margin-top:8px">رجّع الافتراضي</button>`;
+  box.appendChild(th);
+  th.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
+    const key = b.dataset.theme, col = b.dataset.color, patch = {};
+    patch[key] = col;
+    if (key === "mine") patch.mineInk = isLightHex(col) ? "#101014" : "#ffffff";
+    if (key === "other") patch.otherInk = isLightHex(col) ? "#101014" : "#ffffff";
+    saveTheme(patch);
+    renderMe();
+  });
+  const bb = th.querySelector("#btnBgImg"); if (bb) bb.onclick = () => { fileTarget = "themebg"; $("#filePick").click(); };
+  const br = th.querySelector("#btnThemeReset"); if (br) br.onclick = () => { saveTheme(Object.assign({}, THEME_DEF)); renderMe(); };
   const inv = el("div", "glass card");
   inv.innerHTML = `<b>الدعوات</b><div class="small" style="margin-top:6px">كل كود بيستخدم مرة واحدة.</div>
     <button class="btn blue small" id="btnInvite2" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px;margin-inline-end:4px"><path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/></svg> اعمل كود دعوة</button><div id="meInvites" style="margin-top:12px"></div>`;
@@ -1709,6 +1843,7 @@ function renderCall(){
   $("#btnAccept").classList.toggle("hidden", !incoming);
   $("#btnDecline").classList.toggle("hidden", !incoming);
   $("#btnHangup").classList.toggle("hidden", incoming);
+  $("#btnMin").classList.toggle("hidden", incoming || !call.startedAt);
   $("#btnMute").classList.toggle("hidden", incoming);
   $("#btnCam").classList.toggle("hidden", incoming || !video);
   $("#btnFlip").classList.toggle("hidden", incoming || !video);
@@ -1768,6 +1903,7 @@ function onCallConnected(){
   stopRing();
   call.startedAt = Date.now();
   setSpeaker(call.kind === "video");
+  nativeCalling(true, call.kind === "video");
   clearTimeout(call.ringTimer);
   call.statusText = "";
   callAudio(true);
@@ -1917,6 +2053,9 @@ async function endCall(reason, msg){
   $("#btnMute").classList.remove("on"); $("#btnCam").classList.remove("on");
   var sp = document.getElementById("btnSpeaker"); if (sp) sp.classList.remove("on");
   try { if (window.AndroidCall && window.AndroidCall.speaker) window.AndroidCall.speaker(false); } catch(e){}
+  stopCallUiExtras();
+  nativeCalling(false, false);
+  nativePip(false);
   $("#callScreen").classList.add("hidden");
   if (callChan) { try { sb.removeChannel(callChan); } catch(e){} callChan = null; }
   var dur = c.startedAt ? Math.floor((Date.now() - c.startedAt)/1000) : 0;
@@ -1970,6 +2109,7 @@ $("#btnMute").onclick = function(){ toggleMute(); };
 $("#btnCam").onclick = function(){ toggleCam(); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 $("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
+$("#btnMin").onclick = function(){ minimizeCall(); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 
 
