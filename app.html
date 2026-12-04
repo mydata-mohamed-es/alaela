@@ -1454,6 +1454,74 @@ function callPeerId(c){ return ((c && c.conversation_members) || []).map(functio
 function fmtDur(sec){ var m = Math.floor(sec/60), s2 = sec%60; return m + ":" + (s2 < 10 ? "0" : "") + s2; }
 function callAudio(on){ try { if (window.AndroidCall && window.AndroidCall.audio) window.AndroidCall.audio(!!on); } catch(e){} }
 
+/* ---------- ring sounds (generated, no files) ---------- */
+var RING = { ctx: null, timer: null, vib: null, mode: null };
+function ringCtxInit(){
+  try {
+    if (!RING.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      RING.ctx = new AC();
+    }
+    if (RING.ctx.state === "suspended") { try { RING.ctx.resume(); } catch(e){} }
+    return RING.ctx;
+  } catch(e){ return null; }
+}
+["touchstart","pointerdown","mousedown","click","keydown"].forEach(function(ev){
+  try { document.addEventListener(ev, ringCtxInit, { passive: true }); }
+  catch(e){ try { document.addEventListener(ev, ringCtxInit); } catch(e2){} }
+});
+function ringBeep(ctx, t0, dur, freqs, peak){
+  var g = ctx.createGain();
+  g.connect(ctx.destination);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + 0.03);
+  g.gain.setValueAtTime(peak, t0 + Math.max(0.06, dur - 0.07));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  for (var i = 0; i < freqs.length; i++) {
+    var o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(freqs[i][0], t0);
+    og.gain.value = freqs[i][1];
+    o.connect(og); og.connect(g);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+}
+function ringPattern(ctx, t0, mode){
+  if (mode === "incoming") {
+    ringBeep(ctx, t0,        0.42, [[880, 0.5], [1046, 0.5]], 0.22);
+    ringBeep(ctx, t0 + 0.55, 0.42, [[880, 0.5], [1046, 0.5]], 0.22);
+    return 3.0;
+  }
+  ringBeep(ctx, t0, 1.2, [[425, 1]], 0.16);
+  return 4.0;
+}
+function startRing(mode){
+  stopRing();
+  var ctx = ringCtxInit();
+  if (!ctx) return;
+  RING.mode = mode;
+  function cycle(){
+    if (!RING.ctx || RING.mode !== mode) return;
+    var len = ringPattern(RING.ctx, RING.ctx.currentTime + 0.03, mode);
+    RING.timer = setTimeout(cycle, len * 1000);
+  }
+  cycle();
+  if (mode === "incoming") {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate([400, 150, 400]);
+        RING.vib = setInterval(function(){ try { navigator.vibrate([400, 150, 400]); } catch(e){} }, 3000);
+      }
+    } catch(e){}
+  }
+}
+function stopRing(){
+  RING.mode = null;
+  if (RING.timer) { clearTimeout(RING.timer); RING.timer = null; }
+  if (RING.vib) { clearInterval(RING.vib); RING.vib = null; try { navigator.vibrate(0); } catch(e){} }
+}
+
 function renderCall(){
   var on = !!call;
   $("#callScreen").classList.toggle("hidden", !on);
@@ -1521,6 +1589,7 @@ function setupPC(){
 
 function onCallConnected(){
   if (!call || call.startedAt) return;
+  stopRing();
   call.startedAt = Date.now();
   clearTimeout(call.ringTimer);
   call.statusText = "";
@@ -1573,6 +1642,7 @@ async function joinCall(row, role){
            state: role === "caller" ? "outgoing" : "active", convId: row.conversation_id, pc: null, local: null,
            pending: [], seen: {}, startedAt: 0, statusText: "", remoteOn: false };
   renderCall();
+  if (role === "caller") startRing("ringback");
   var ok = await openMedia();
   if (!ok || !call) return;
   setupPC();
@@ -1606,11 +1676,13 @@ function onIncoming(row){
   call = { id: row.id, role: "callee", kind: row.kind || "voice", peerId: row.caller, state: "incoming",
            convId: row.conversation_id, pc: null, local: null, pending: [], seen: {}, startedAt: 0, statusText: "", remoteOn: false };
   renderCall();
+  startRing("incoming");
   call.ringTimer = setTimeout(function(){ if (call && !call.startedAt) endCall("missed"); }, 45000);
 }
 
 async function acceptCall(){
   if (!call) return;
+  stopRing();
   call.state = "active"; call.statusText = "بيوصل..."; renderCall();
   await sb.from("calls").update({ status: "answered", answered_at: new Date().toISOString() }).eq("id", call.id);
   var ok = await openMedia();
@@ -1622,6 +1694,7 @@ async function acceptCall(){
 async function endCall(reason, msg){
   if (!call) return;
   var c = call;
+  stopRing();
   call = null;
   clearTimeout(c.ringTimer); clearInterval(callTick);
   callAudio(false);
