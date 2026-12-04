@@ -6,6 +6,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
 <title>Sahret El3eila</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{
   --glass: rgba(255,255,255,.07);
@@ -459,6 +462,33 @@ body{
 #callFloat .cf-time{position:absolute;bottom:6px;left:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
 #callScreen.pip #callBtns,#callScreen.pip #callGlass{display:none!important}
 #callScreen.pip #remoteVideo{position:static;width:100%;height:100%;object-fit:cover}
+
+/* ---------- first-launch handwritten welcome ---------- */
+#welcome{position:fixed;inset:0;z-index:300;display:grid;grid-template-rows:1fr auto 1fr;align-items:center;justify-items:center;
+  background:radial-gradient(70% 50% at 50% 26%, rgba(var(--glass-rgb),.20), transparent 72%),linear-gradient(180deg,#0a0d13 0%,#070a10 55%,#05070b 100%);
+  opacity:1;transition:opacity .75s ease}
+#welcome.gone{opacity:0;pointer-events:none}
+#welcome .wl-stage{grid-row:2;position:relative;width:100%;height:min(34vh,220px);display:grid;place-items:center;padding:0 18px}
+#welcome .wl-word{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;
+  font-size:clamp(46px,15vw,92px);line-height:1.25;white-space:nowrap;
+  text-shadow:0 8px 34px rgba(0,0,0,.6),0 0 26px rgba(var(--glass-rgb),.35);
+  clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0);opacity:0}
+#welcome .wl-word.rtl{clip-path:inset(0 0 0 100%);-webkit-clip-path:inset(0 0 0 100%)}
+#welcome .wl-word.script{font-family:"Dancing Script","Segoe Script",cursive;font-weight:700}
+#welcome .wl-word.ruqaa{font-family:"Aref Ruqaa","Noto Naskh Arabic",serif;font-weight:700;font-size:clamp(42px,13vw,84px)}
+#welcome .wl-word.write{opacity:1;animation:wlW 1s cubic-bezier(.45,.05,.3,1) forwards}
+#welcome .wl-word.rtl.write{animation-name:wlWR}
+@keyframes wlW{from{clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
+@keyframes wlWR{from{clip-path:inset(0 0 0 100%);-webkit-clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
+#welcome .wl-name{grid-row:3;align-self:start;margin-top:6px;color:#fff;font-weight:800;letter-spacing:.5px;
+  font-size:clamp(20px,5.6vw,28px);opacity:0;transform:translateY(8px);transition:opacity .8s ease,transform .8s ease;
+  text-shadow:0 6px 26px rgba(0,0,0,.65)}
+#welcome .wl-name.on{opacity:1;transform:translateY(0)}
+#welcome .wl-sub{display:block;font-weight:600;font-size:12px;letter-spacing:2px;color:rgba(255,255,255,.55);margin-top:8px}
+#welcome .wl-skip{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));inset-inline-end:22px;
+  color:rgba(255,255,255,.62);font-size:13px;border:1px solid rgba(255,255,255,.22);border-radius:999px;
+  padding:7px 14px;background:rgba(255,255,255,.06);font-family:inherit}
+#welcome .wl-bar{position:absolute;bottom:0;left:0;height:2px;width:0;background:linear-gradient(90deg,rgba(var(--glass-rgb),.2),rgba(var(--glass-rgb),.95));transition:width .25s linear}
 </style>
 </head>
 <body>
@@ -534,6 +564,13 @@ body{
   </main>
 </div>
 
+
+<div id="welcome" class="hidden" aria-hidden="true">
+  <div class="wl-stage" id="wlStage"></div>
+  <div class="wl-name" id="wlName">Sahret El3eila<span class="wl-sub" id="wlSub">سهرة العيلة</span></div>
+  <button class="wl-skip" id="wlSkip">تخطي</button>
+  <div class="wl-bar" id="wlBar"></div>
+</div>
 <div id="callFloat" class="hidden"><div class="cf-name" id="cfName"></div><div class="cf-time" id="cfTime"></div></div>
 <div id="callScreen" class="hidden">
   <video id="remoteVideo" class="hidden" autoplay playsinline></video>
@@ -2096,7 +2133,8 @@ function renderMe(){
         <div class="small" id="glassHint" style="margin-top:6px">${L("كل ما زوّدت، الهيدر وشريط الرسائل والبارات يبقوا شفافين أكتر والخلفية تبان", "Higher = clearer glass, more of your background shows through")}</div></div>`
     + (cur.bgImg ? `<button class="btn ghost small" id="btnBgEdit" style="margin-top:14px">${L("تعديل الخلفية", "Edit background")}</button>` : "")
     + `<button class="btn ghost small" id="btnBgImg" style="margin-top:14px">صورة خلفية من جهازك</button>
-       <button class="btn ghost small" id="btnThemeReset" style="margin-top:8px">رجّع الافتراضي</button>`;
+       <button class="btn ghost small" id="btnThemeReset" style="margin-top:8px">رجّع الافتراضي</button>
+       <button class="btn ghost small" id="btnWelcomePlay" style="margin-top:8px">${L("شوف الترحيب تاني", "Replay the welcome")}</button>`;
   box.appendChild(th);
   th.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
     const key = b.dataset.theme, col = b.dataset.color, patch = {};
@@ -2116,6 +2154,7 @@ function renderMe(){
   if (be) be.onclick = () => { const cu = Object.assign({}, THEME_DEF, myProfile.theme || {}); if (cu.bgImg) openBgEditor(cu.bgImg, null); };
   const bb = th.querySelector("#btnBgImg"); if (bb) bb.onclick = () => { fileTarget = "themebg"; $("#filePick").click(); };
   const br = th.querySelector("#btnThemeReset"); if (br) br.onclick = () => { saveTheme(Object.assign({}, THEME_DEF)); renderMe(); };
+  const bw = th.querySelector("#btnWelcomePlay"); if (bw) bw.onclick = () => { playWelcome(true); };
   const st = el("div", "glass card");
   const perms = nativePerms();
   const pill = (ok, on, off) => `<span class="pill ${ok ? "ok" : "no"}">${ok ? on : off}</span>`;
@@ -2781,6 +2820,70 @@ document.addEventListener("contextmenu", function (e) {
   if (tag === "INPUT" || tag === "TEXTAREA" || (t && t.isContentEditable)) return;
   e.preventDefault();
 });
+
+/* ---------- first-launch handwritten welcome ---------- */
+var WKEY = "sahra_welcome_v1";
+var WELCOME_WORDS = [
+  { t: "hello",    cls: "script", rtl: false },
+  { t: "bonjour",  cls: "script", rtl: false },
+  { t: "hola",     cls: "script", rtl: false },
+  { t: "merhaba",  cls: "script", rtl: false },
+  { t: "أهلاً",     cls: "ruqaa",  rtl: true  }
+];
+var wlTimers = [];
+function wlClear(){ wlTimers.forEach(function(t){ clearTimeout(t); }); wlTimers = []; }
+function wlStop(){
+  wlClear();
+  var w = document.getElementById("welcome");
+  if (!w) return;
+  w.classList.add("gone");
+  w.setAttribute("aria-hidden", "true");
+  wlTimers.push(setTimeout(function(){ w.classList.add("hidden"); }, 800));
+}
+function playWelcome(force){
+  var w = document.getElementById("welcome");
+  if (!w) return;
+  wlClear();
+  w.classList.remove("hidden", "gone");
+  w.removeAttribute("aria-hidden");
+  var stage = document.getElementById("wlStage");
+  var name = document.getElementById("wlName");
+  var bar = document.getElementById("wlBar");
+  stage.innerHTML = "";
+  name.classList.remove("on");
+  bar.style.width = "0%";
+  try { if (force) localStorage.setItem(WKEY, "1"); } catch(e){}
+  var step = 1500, t0 = 0;
+  WELCOME_WORDS.forEach(function(wd, i){
+    var d = document.createElement("div");
+    d.className = "wl-word " + wd.cls + (wd.rtl ? " rtl" : "");
+    d.setAttribute("dir", wd.rtl ? "rtl" : "ltr");
+    d.textContent = wd.t;
+    stage.appendChild(d);
+    wlTimers.push(setTimeout(function(){
+      d.classList.add("write");
+      wlTimers.push(setTimeout(function(){ d.style.transition = "opacity .35s ease"; d.style.opacity = "0"; }, 1150));
+    }, t0 + i * step));
+    wlTimers.push(setTimeout(function(){ bar.style.width = Math.round(((i + 1) / (WELCOME_WORDS.length + 1)) * 100) + "%"; }, t0 + i * step + 900));
+  });
+  var afterWords = t0 + WELCOME_WORDS.length * step;
+  wlTimers.push(setTimeout(function(){ stage.querySelectorAll(".wl-word").forEach(function(n){ n.remove(); }); name.classList.add("on"); bar.style.width = "100%"; }, afterWords));
+  wlTimers.push(setTimeout(function(){
+    try { localStorage.setItem(WKEY, "1"); } catch(e){}
+    wlStop();
+  }, afterWords + 1700));
+}
+(function(){
+  var skip = document.getElementById("wlSkip");
+  if (skip) skip.onclick = function(ev){ ev.stopPropagation(); wlStop(); };
+  var w = document.getElementById("welcome");
+  if (w) w.onclick = function(){ wlStop(); };
+  var start = function(){ try { if (!localStorage.getItem(WKEY)) playWelcome(); } catch(e){} };
+  if (document.fonts && document.fonts.ready) {
+    Promise.race([document.fonts.ready, new Promise(function(r){ setTimeout(r, 900); })]).then(start);
+  } else start();
+})();
+
 boot();
 </script>
 </body>
