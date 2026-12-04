@@ -134,7 +134,17 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 #remoteVideo.hidden{display:none}
 #callGlass{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;
   padding:20px 26px;border-radius:26px;background:rgba(16,16,18,.62);border:1px solid rgba(255,255,255,.14);
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);margin-top:9vh}
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);margin-top:9vh;
+  transition:opacity .28s ease, transform .32s ease, padding .32s ease, border-radius .32s ease, background .32s ease}
+#callScreen.video #callGlass{flex-direction:row;align-items:center;gap:9px;margin:0;
+  padding:7px 15px;border-radius:999px;background:rgba(10,10,12,.52);
+  border:1px solid rgba(255,255,255,.16);animation:callLabelIn .34s ease both}
+#callScreen.video #callBtns{margin-top:auto}
+#callScreen.video #callGlass .avatar{display:none}
+#callScreen.video #callName{font-size:14.5px;font-weight:700}
+#callScreen.video #callKind{display:none}
+#callScreen.video #callStatus{font-size:12.5px;min-height:0;color:rgba(255,255,255,.78)}
+@keyframes callLabelIn{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
 #callGlass .avatar{width:84px;height:84px;font-size:38px;margin-bottom:4px}
 #callName{font-size:21px;font-weight:800}
 #callKind{font-size:12.5px;color:rgba(255,255,255,.55)}
@@ -578,6 +588,12 @@ async function loadAll(){
   ]);
   profiles = p.data || []; convs = c.data || []; window._msgs = m.data || []; posts = f.data || [];
   renderFeed(); renderChats(); renderMembers(); renderMe();
+  try {
+    if (window.AndroidPush && window.AndroidPush.token) {
+      const t = window.AndroidPush.token();
+      if (t) window.alaelaToken(t);
+    }
+  } catch(e) {}
   sendReceipts(); flushQueue();
 }
 function convTitle(c){
@@ -1317,7 +1333,7 @@ function callAudio(on){ try { if (window.AndroidCall && window.AndroidCall.audio
 function renderCall(){
   var on = !!call;
   $("#callScreen").classList.toggle("hidden", !on);
-  if (!on) return;
+  if (!on) { $("#callScreen").classList.remove("video"); return; }
   var p = profOf(call.peerId);
   $("#callName").textContent = p.nickname || "عضو";
   $("#callAvatar").innerHTML = avHTML(p);
@@ -1332,6 +1348,7 @@ function renderCall(){
   $("#btnFlip").classList.toggle("hidden", incoming || !video);
   $("#localVideo").classList.toggle("hidden", incoming || !video);
   $("#remoteVideo").classList.toggle("hidden", !(video && call.remoteOn));
+  $("#callScreen").classList.toggle("video", !!(video && call.remoteOn));
   $("#callStatus").textContent = call.statusText || (incoming ? (video ? "مكالمة فيديو واردة" : "مكالمة صوتية واردة") : "بيجرس...");
 }
 function setCallStatus(t){ if (call) { call.statusText = t; $("#callStatus").textContent = t; } }
@@ -1589,6 +1606,13 @@ async function checkUpdate(){
   if (cmpVer(tag, cur) > 0) showUpdate("v" + tag, url || "https://github.com/mydata-mohamed-es/alaela/releases/latest");
 }
 
+/* push token registration (Android app) */
+window.alaelaToken = async function(t){
+  try {
+    if (!t || !me) return;
+    await sb.from("device_tokens").upsert({ user_id: me.id, token: t, platform: "android", updated_at: new Date().toISOString() }, { onConflict: "user_id,token" });
+  } catch(e) {}
+};
 window.alaelaBack = function(){
   try {
     if (document.getElementById("msgMenu")) { closeMsgMenu(); return true; }
