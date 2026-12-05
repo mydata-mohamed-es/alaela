@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z47">
+<meta name="app-build" content="20261205z48">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -363,6 +363,10 @@ body{
 .tick{width:14px;height:14px;vertical-align:-2px;margin-inline-start:5px;opacity:.5;display:inline-block}
 .tick.read{opacity:1;color:#5285fa}
 .stamp .tick{width:13px;height:13px;margin-top:0}
+/* read ticks readable on the blue own-bubble */
+.bubble.mine:not(.eo-b):not(.stick) .stamp{opacity:1;color:rgba(255,255,255,.78)}
+.bubble.mine:not(.eo-b):not(.stick) .tick{opacity:.62}
+.bubble.mine:not(.eo-b):not(.stick) .tick.read{opacity:1;color:#fff;stroke-width:2.1;filter:drop-shadow(0 0 2px rgba(10,30,90,.55))}
 /* v1.5 reactions, reply, menu */
 .replybar{display:flex;align-items:center;gap:8px;margin:0 10px 6px;padding:8px 10px;border-radius:14px;background:rgba(226,233,241,.10);border:1px solid rgba(146,238,255,.25);font-size:12px}
 .replybar.hidden{display:none}
@@ -5241,7 +5245,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z47";
+var APP_BUILD = "20261205z48";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
