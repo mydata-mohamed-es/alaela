@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z29">
+<meta name="app-build" content="20261205z30">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2514,7 +2514,7 @@ function gcTile(uid, isLocal){
   t.style.cssText = "position:relative;border-radius:14px;overflow:hidden;background:#0d1220;min-height:120px";
   var v = document.createElement("video");
   v.id = "gcVid-" + (isLocal ? "local" : uid);
-  v.autoplay = true; v.playsInline = true; v.muted = !!isLocal;
+  v.autoplay = true; v.playsInline = true; v.muted = true;
   v.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
   var l = document.createElement("span");
   l.id = "gcName-" + (isLocal ? "local" : uid);
@@ -2528,7 +2528,15 @@ function attachRemoteMedia(uid, stream){
   if (GCALL && GCALL.video) {
     var t = gcTile(uid, false);
     var v = document.getElementById("gcVid-" + uid);
-    if (v) { try { if (!v.srcObject || v.srcObject.id !== stream.id) v.srcObject = stream; v.play().catch(function(){}); } catch(e){} }
+    if (v) {
+      v.muted = true;
+      try { if (!v.srcObject || v.srcObject.id !== stream.id) v.srcObject = stream; } catch(e){}
+      var tryPlay = function(n){ try { var pr = v.play(); if (pr && pr.catch) pr.catch(function(){ if (n < 4) setTimeout(function(){ tryPlay(n + 1); }, 400); }); } catch(e){} };
+      tryPlay(0);
+    }
+    var a0 = document.getElementById("gcAudio-" + uid);
+    if (!a0) { a0 = document.createElement("audio"); a0.id = "gcAudio-" + uid; a0.autoplay = true; a0.style.display = "none"; document.body.appendChild(a0); }
+    try { if (!a0.srcObject || a0.srcObject.id !== stream.id) a0.srcObject = stream; var pr2 = a0.play(); if (pr2 && pr2.catch) pr2.catch(function(){}); } catch(e){}
   } else {
     var a = document.getElementById("gcAudio-" + uid);
     if (!a) { a = document.createElement("audio"); a.id = "gcAudio-" + uid; a.autoplay = true; a.style.display = "none"; document.body.appendChild(a); }
