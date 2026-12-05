@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z19">
+<meta name="app-build" content="20261205z20">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -490,6 +490,7 @@ body{
 #callFloat video{display:block!important;width:100%;height:100%;object-fit:cover;position:static}
 #callFloat .cf-name{position:absolute;top:6px;right:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #callFloat .cf-time{position:absolute;bottom:6px;left:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+#callFloat .cf-end{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;border:none;background:#e5484d;color:#fff;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer}
 #callScreen.pip #callBtns,#callScreen.pip #callGlass{display:none!important}
 #callScreen.pip #remoteVideo{position:static;width:100%;height:100%;object-fit:cover}
 
@@ -649,7 +650,7 @@ body{
   <div class="wl-bar" id="wlBar"></div>
 </div>
 <div id="ptr"><span class="ptr-in">↻</span></div>
-<div id="callFloat" class="hidden"><div class="cf-name" id="cfName"></div><div class="cf-time" id="cfTime"></div></div>
+<div id="callFloat" class="hidden"><div class="cf-name" id="cfName"></div><div class="cf-time" id="cfTime"></div><button id="cfEnd" class="cf-end" aria-label="إنهاء المكالمة">✕</button></div>
 <div id="callScreen" class="hidden">
   <video id="remoteVideo" class="hidden" autoplay playsinline></video>
   <div id="callGlass">
@@ -3825,6 +3826,17 @@ window.alaelaToken = async function(t){
     await sb.from("device_tokens").upsert({ user_id: me.id, token: t, platform: "android", updated_at: new Date().toISOString() }, { onConflict: "user_id,token" });
   } catch(e) {}
 };
+(function(){
+  var f = document.getElementById("callFloat");
+  var b = document.getElementById("cfEnd");
+  if (!f || !b) return;
+  b.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+  b.addEventListener("pointerup", function(e){ e.stopPropagation(); });
+  b.addEventListener("click", function(e){
+    e.stopPropagation(); e.preventDefault();
+    if (typeof endCall === "function") { try { endCall("hangup"); } catch(err){} }
+  });
+})();
 window.alaelaBack = function(){
   try {
     var g = function(id){ return document.getElementById(id); };
