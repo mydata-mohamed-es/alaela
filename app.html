@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205y">
+<meta name="app-build" content="20261205z">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -716,9 +716,9 @@ function setMode(m){
   mode = m;
   $("#tabLogin").classList.toggle("on", m === "login");
   $("#tabSignup").classList.toggle("on", m === "signup");
-  $("#inviteField").classList.add("hidden");
+  $("#inviteField").classList.toggle("hidden", m !== "signup");
   $("#btnAuth").textContent = m === "login" ? "دخول" : "إنشاء حساب";
-  $("#authHint").textContent = m === "login" ? "لو مش عندك حساب، اعمل واحد باسم وكلمة سر." : "اكتب اسمك وكلمة سر وهتنضم على طول.";
+  $("#authHint").textContent = m === "login" ? "لو مش عندك حساب، اعمل واحد باسم وكلمة سر." : "اكتب اسمك وكلمة سر. ولو حد من العيلة بعتلك كود دعوة حطه، وهتتلاقوا على طول.";
   showErr("#authErr", null);
 }
 function nickToEmail(nick){ // login lookup (via RPC so the mapping table stays private)
@@ -746,12 +746,17 @@ $("#btnAuth").onclick = async () => {
       await bootAfterLogin();
     } else {
       const email = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)) + "@alaela.app";
+      const inv = ($("#fInvite").value || "").trim().toUpperCase();
       const { error } = await sb.auth.signUp({ email, password: pass });
       if (error) throw error;
-      const { error: e3 } = await sb.rpc("create_profile", { p_nickname: nick, p_invite: null, p_emoji: "🙂" });
+      const { error: e3 } = await sb.rpc("create_profile", { p_nickname: nick, p_invite: inv || null, p_emoji: "🙂" });
       if (e3) {
         await sb.auth.signOut();
-        throw new Error(e3.message.includes("closed") ? "التسجيل مقفول دلوقتي، كلم أدمن العيلة" : (e3.message.includes("duplicate") ? "الاسم ده موجود بالفعل" : "مش عارف أنشئ الحساب"));
+        throw new Error(e3.message.includes("closed") ? "التسجيل مقفول دلوقتي، كلم أدمن العيلة"
+          : e3.message.includes("duplicate") ? "الاسم ده موجود بالفعل"
+          : e3.message.includes("invalid") ? "كود الدعوة غلط، اتأكد منه أو سيبه فاضي"
+          : e3.message.includes("full") ? "كود الدعوة ده خلص، اطلب كود جديد"
+          : "مش عارف أنشئ الحساب");
       }
       await bootAfterLogin();
     }
