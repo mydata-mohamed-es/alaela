@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z23">
+<meta name="app-build" content="20261205z24">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1325,6 +1325,7 @@ function renderChats(){
   $("#btnNewGroup").onclick = createGroupScreen;
   $("#btnCallLog").onclick = openCallLog;
   var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
+  try { renderMissedBadge(); } catch(e){}
 
   $("#btnFindFriend").onclick = openFriendSheet;
 
