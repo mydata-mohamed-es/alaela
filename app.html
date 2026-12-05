@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z16">
+<meta name="app-build" content="20261205z17">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -968,6 +968,7 @@ async function loadAll(){
   profiles = p.data || []; convs = c.data || []; window._msgs = m.data || []; posts = f.data || [];
   await loadPresence();
   await loadHidden();
+  await loadStars();
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
@@ -1301,11 +1302,12 @@ function openFriendSheet(){
 }
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
-  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button>`);
+  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button><button class="btn ghost small" id="btnStars">⭐</button>`);
   head.style.margin = "0 14px 12px";
   box.appendChild(head);
   $("#btnNewGroup").onclick = createGroupScreen;
   $("#btnCallLog").onclick = openCallLog;
+  var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
 
   const find = el("div", "glass card");
   find.style.margin = "0 14px 12px";
@@ -1899,6 +1901,7 @@ function openRowMenu(c) {
   sheet.innerHTML = '<b>' + esc(convTitle(c)) + '</b>'
     + '<button data-a="pin">' + (pref.pinned_at ? L('إلغاء التثبيت', 'Unpin') : L('تثبيت المحادثة', 'Pin chat')) + '</button>'
     + '<button data-a="mute">' + (pref.muted ? L('إلغاء الكتم', 'Unmute') : L('كتم الإشعارات', 'Mute')) + '</button>'
+    + '<button data-a="wall">' + L('خلفية الشات', 'Chat wallpaper') + '</button>'
     + '<button data-a="archive">' + (pref.archived ? L('إلغاء الأرشفة', 'Unarchive') : L('أرشفة', 'Archive')) + '</button>'
     + '<button data-a="clear">' + L('مسح الرسايل', 'Clear messages') + '</button>'
     + '<button data-a="delete" class="danger">' + L('حذف الشات', 'Delete chat') + '</button>'
@@ -1911,6 +1914,7 @@ function openRowMenu(c) {
       var a = b.dataset.a;
       closeRowMenu();
       if (a === 'cancel') return;
+      if (a === 'wall') { currentConv = c; openWallSheet(); return; }
       if (a === 'pin') {
         await setConvPref(c.id, { pinned_at: pref.pinned_at ? null : new Date().toISOString() });
         toast(pref.pinned_at ? L('اتشال التثبيت', 'Unpinned') : L('اتثبتت فوق', 'Pinned'));
@@ -1986,6 +1990,7 @@ async function renderThread(){
   visible.forEach(m => mbox.appendChild(bubbleFor(m, byId)));
   queueFor(currentConv.id).forEach(q => mbox.appendChild(bubbleFor(Object.assign({}, q, { _queued: true }), byId)));
   renderReplyBar();
+  applyWallpaper();
   $("#btnChatPhoto").onclick = () => { fileTarget = "chat"; $("#filePick").click(); };
   $("#btnSticker").onclick = openStickerPicker;
   $("#btnEmoji").onclick = () => openEmojiPanel("chat");
@@ -2107,6 +2112,8 @@ function openMsgMenu(m){
       ${mine && !m.deleted_at ? '<button data-a="edit">تعديل</button>' : ""}
       ${m.body && !m.deleted_at ? '<button data-a="copy">نسخ</button>' : ""}
       ${!m.deleted_at ? '<button data-a="fwd">تحويل</button>' : ""}
+      ${!m.deleted_at ? '<button data-a="star">' + (isStarred(m.id) ? "إزالة الحفظ" : "حفظ الرسالة") + '</button>' : ""}
+      ${mine && !m.deleted_at ? '<button data-a="info">معلومات الرسالة</button>' : ""}
       <button data-a="delme">حذف عندي</button>
       ${mine && !m.deleted_at ? '<button data-a="delall" class="danger">حذف للكل</button>' : ""}
     </div>`;
@@ -2120,6 +2127,8 @@ function openMsgMenu(m){
     if (a === "reply") { replyTo = m; renderReplyBar(); const i = $("#chatInput"); if (i) i.focus(); }
     else if (a === "copy") { try { await navigator.clipboard.writeText(m.body || ""); toast("اتنسخ"); } catch(e){ toast("مش عارف أنسخ"); } }
     else if (a === "fwd") { openForwardSheet(m); }
+    else if (a === "star") { await toggleStar(m.id); }
+    else if (a === "info") { openMsgInfo(m); }
     else if (a === "delme") { hideForMe(m.id); await renderThread(); toast("اتشالت عندك"); }
     else if (a === "delall") {
       if (!(await uiConfirm("تحذف الرسالة للكل؟"))) return;
@@ -2440,6 +2449,117 @@ async function openCallLog(){
       closeCallLog();
       var conv = (convs || []).filter(function(x){ return x.id === c.conversation_id; })[0];
       if (conv) openConv(conv); else toast("مفيش شات مع الشخص ده");
+    };
+  });
+}
+
+/* ===== batch4: stars, per-chat wallpaper, message info ===== */
+var STARS = null;
+async function loadStars(){
+  STARS = [];
+  try { var r = await sb.from("msg_stars").select("message_id"); (r.data || []).forEach(function(x){ STARS.push(x.message_id); }); } catch(e){}
+}
+function isStarred(id){ return !!(STARS && STARS.indexOf(id) >= 0); }
+async function toggleStar(id){
+  if (!STARS) STARS = [];
+  var has = isStarred(id);
+  try {
+    if (has) { await sb.from("msg_stars").delete().match({ user_id: me.id, message_id: id }); STARS = STARS.filter(function(x){ return x !== id; }); }
+    else { await sb.from("msg_stars").upsert({ user_id: me.id, message_id: id }, { onConflict: "user_id,message_id" }); STARS.push(id); }
+    toast(has ? "اتشالت من المحفوظة" : "اتحفظت في المحفوظة");
+  } catch(e){ toast("مش عارف أحفظها"); }
+}
+var WALLS = {
+  none: "",
+  navy: "linear-gradient(180deg, rgba(14,26,52,.96), rgba(6,10,20,.96))",
+  teal: "linear-gradient(180deg, rgba(8,38,40,.96), rgba(4,14,18,.96))",
+  plum: "linear-gradient(180deg, rgba(34,12,44,.96), rgba(10,6,18,.96))",
+  sand: "linear-gradient(180deg, rgba(44,34,18,.96), rgba(16,12,8,.96))"
+};
+function applyWallpaper(){
+  var box = document.getElementById("msgs");
+  if (!box || !currentConv) return;
+  var wp = (PREFS[currentConv.id] || {}).wallpaper || "none";
+  box.style.background = WALLS[wp] || "";
+  box.style.borderRadius = wp && wp !== "none" ? "16px" : "";
+}
+function openWallSheet(){
+  var c = currentConv; if (!c) return;
+  var cur = (PREFS[c.id] || {}).wallpaper || "none";
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:570;background:rgba(6,9,14,.72);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end;padding:10px";
+  var sh = document.createElement("div");
+  sh.className = "sheet";
+  sh.style.cssText = "background:rgba(20,23,30,.98);border-radius:20px 20px 0 0;padding:14px;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(255,255,255,.14)";
+  var names = { none: "بدون", navy: "كحلي", teal: "فيروزي", plum: "برقوقي", sand: "رملي" };
+  sh.innerHTML = '<b style="font-size:15px">خلفية الشات</b><div id="wpGrid" style="display:flex;gap:8px;flex-wrap:wrap"></div><button class="btn ghost" id="wpCancel">إلغاء</button>';
+  ov.appendChild(sh); document.body.appendChild(ov);
+  ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+  sh.querySelector("#wpCancel").onclick = function(){ ov.remove(); };
+  var g = sh.querySelector("#wpGrid");
+  Object.keys(WALLS).forEach(function(k){
+    var b = document.createElement("button");
+    b.style.cssText = "width:64px;height:52px;border-radius:14px;border:2px solid " + (cur === k ? "#5285fa" : "rgba(255,255,255,.18)") + ";background:" + (WALLS[k] || "rgba(255,255,255,.06)") + ";color:#fff;font-size:10.5px;font-family:inherit";
+    b.textContent = names[k];
+    b.onclick = async function(){
+      await setConvPref(c.id, { wallpaper: k });
+      ov.remove();
+      applyWallpaper();
+      toast("الخلفية اتغيرت");
+    };
+    g.appendChild(b);
+  });
+}
+function fmtClock(ts){ try { return new Date(ts).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }); } catch(e){ return ""; } }
+function openMsgInfo(m){
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:570;background:rgba(6,9,14,.72);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end;padding:10px";
+  var sh = document.createElement("div");
+  sh.className = "sheet";
+  sh.style.cssText = "background:rgba(20,23,30,.98);border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.14)";
+  function line(label, val, ok){
+    return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><span style="opacity:.7">' + label + '</span><span style="' + (ok ? "" : "opacity:.55") + '">' + val + '</span></div>';
+  }
+  sh.innerHTML = '<b style="font-size:15px">معلومات الرسالة</b>'
+    + line("اتبعتت", fmtClock(m.created_at), true)
+    + line("وصلت", m.delivered_at ? fmtClock(m.delivered_at) : "لسه", !!m.delivered_at)
+    + line("اتقرت", m.read_at ? fmtClock(m.read_at) : "لسه", !!m.read_at)
+    + (m.edited_at ? line("اتعدلت", fmtClock(m.edited_at), true) : "")
+    + '<button class="btn ghost" id="miClose" style="margin-top:8px">قفل</button>';
+  ov.appendChild(sh); document.body.appendChild(ov);
+  ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+  sh.querySelector("#miClose").onclick = function(){ ov.remove(); };
+}
+function closeStars(){ var e = document.getElementById("starsWrap"); if (e) e.remove(); }
+async function openStars(){
+  closeStars();
+  var w = document.createElement("div"); w.id = "starsWrap";
+  w.style.cssText = "position:fixed;inset:0;z-index:556;background:rgba(8,10,16,.97);backdrop-filter:blur(18px);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))";
+  w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><button class="btn ghost small" id="stClose">رجوع</button><b style="font-size:16px">الرسايل المحفوظة</b><span style="width:56px"></span></div><div id="stList" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"><div class="small" style="opacity:.6;padding:10px">بنجيب المحفوظة...</div></div>';
+  document.body.appendChild(w);
+  w.querySelector("#stClose").onclick = closeStars;
+  if (!STARS) await loadStars();
+  var list = w.querySelector("#stList");
+  if (!STARS.length) { list.innerHTML = '<div class="small" style="opacity:.6;padding:10px">مفيش رسايل محفوظة. اضغط مطوّل على أي رسالة واختار حفظ.</div>'; return; }
+  var r = await sb.from("messages").select("id,conversation_id,sender_id,body,created_at,deleted_at,audio_url,image_url").in("id", STARS).order("created_at", { ascending: false }).limit(100);
+  var rows = r.data || [];
+  if (!rows.length) { list.innerHTML = '<div class="small" style="opacity:.6;padding:10px">مفيش رسايل محفوظة.</div>'; return; }
+  var byId = {}; (convs || []).forEach(function(c){ byId[c.id] = c; });
+  list.innerHTML = rows.map(function(m, i){
+    var c = byId[m.conversation_id] || {};
+    var txt = m.deleted_at ? "رسالة اتمسحت" : (m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة"));
+    return '<div class="row" data-i="' + i + '" style="flex-direction:column;align-items:flex-start;gap:3px;padding:10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
+      + '<b style="font-size:12px;color:#92eeff">' + esc(convTitle(c) || "") + '</b>'
+      + '<span style="font-size:14px">' + esc(txt).slice(0, 120) + '</span>'
+      + '<i style="font-size:10.5px;opacity:.55;font-style:normal">' + timeAgo(m.created_at) + '</i></div>';
+  }).join("");
+  list.querySelectorAll("[data-i]").forEach(function(n){
+    n.onclick = function(){
+      var m = rows[parseInt(n.dataset.i, 10)];
+      closeStars();
+      var conv = byId[m.conversation_id];
+      if (!conv) { toast("الشات ده مش موجود"); return; }
+      openConv(conv).then(function(){ setTimeout(function(){ jumpToMsg(m.id); }, 500); });
     };
   });
 }
