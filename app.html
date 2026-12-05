@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z21">
+<meta name="app-build" content="20261205z22">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -485,6 +485,8 @@ body{
 #bg.has-bgimg{background-image:var(--app-bg-img)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
 .themesw{width:30px;height:30px;border-radius:9px;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
 .themesw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.roundico{width:38px;height:38px;min-width:38px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;line-height:1}
+.roundico:active{transform:scale(.94)}
 #callFloat{position:fixed;left:14px;bottom:96px;width:104px;height:150px;border-radius:16px;overflow:hidden;z-index:79;background:#111214;box-shadow:0 12px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
 #callFloat.hidden{display:none}
 #callFloat video{display:block!important;width:100%;height:100%;object-fit:cover;position:static}
@@ -1222,8 +1224,20 @@ function openFriendSheet(){
       <button class="btn ghost small" id="fsShow" style="flex:1">اظهر كود</button></div>
     <div id="fsBody" style="margin-top:14px"></div>
   </div>`;
+  w.style.opacity = "0";
+  const cardEl = w.firstElementChild;
+  if (cardEl) cardEl.style.transform = "translateY(28px)";
   document.body.appendChild(w);
-  const close = () => w.remove();
+  requestAnimationFrame(function(){
+    w.style.transition = "opacity .2s ease";
+    w.style.opacity = "1";
+    if (cardEl) { cardEl.style.transition = "transform .26s cubic-bezier(.22,.9,.3,1)"; cardEl.style.transform = "translateY(0)"; }
+  });
+  const close = () => {
+    w.style.transition = "opacity .18s ease"; w.style.opacity = "0";
+    if (cardEl) { cardEl.style.transition = "transform .18s ease"; cardEl.style.transform = "translateY(28px)"; }
+    setTimeout(function(){ try { w.remove(); } catch(e){} }, 190);
+  };
   w.querySelector("#fsClose").onclick = close;
   w.onclick = (e) => { if (e.target === w) close(); };
   const body = w.querySelector("#fsBody");
@@ -1304,17 +1318,13 @@ function openFriendSheet(){
 }
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
-  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button><button class="btn ghost small" id="btnStars">⭐</button>`);
+  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button><button class="btn ghost small" id="btnStars">⭐</button><button class="roundico" id="btnFindFriend" title="ابحث عن صديق" aria-label="ابحث عن صديق">🔎</button>`);
   head.style.margin = "0 14px 12px";
   box.appendChild(head);
   $("#btnNewGroup").onclick = createGroupScreen;
   $("#btnCallLog").onclick = openCallLog;
   var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
 
-  const find = el("div", "glass card");
-  find.style.margin = "0 14px 12px";
-  find.innerHTML = `<button class="btn ghost" id="btnFindFriend" style="width:100%">🔎 ابحث عن صديق</button>`;
-  box.appendChild(find);
   $("#btnFindFriend").onclick = openFriendSheet;
 
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
