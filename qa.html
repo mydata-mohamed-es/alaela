@@ -994,6 +994,7 @@ async function loadAllInner(){
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
+  loadUnreadCounts();
 }
 function convTitle(c){
   if (c.kind === "group") return c.title || "جروب";
@@ -1221,8 +1222,22 @@ window.addEventListener("offline", () => { if (currentConv) renderThread(); });
 
 /* ---------- chats ---------- */
 function readMark(id){ return localStorage.getItem("read:" + id) || "1970-01-01T00:00:00Z"; }
-function markRead(id){ localStorage.setItem("read:" + id, new Date().toISOString()); updateNavUnread(); }
+function markRead(id){ localStorage.setItem("read:" + id, new Date().toISOString()); if (UNREAD && UNREAD[id]) { UNREAD[id] = 0; } updateNavUnread(); }
+var UNREAD = null;
+async function loadUnreadCounts(){
+  try {
+    const r = await sb.rpc("unread_counts");
+    if (r && !r.error && r.data) {
+      const m = {};
+      r.data.forEach(function(x){ m[x.conversation_id] = Number(x.n) || 0; });
+      UNREAD = m;
+    }
+  } catch(e){}
+  updateNavUnread();
+  try { renderChats(); } catch(e){}
+}
 function unreadCount(c){
+  if (UNREAD && typeof UNREAD[c.id] === "number") return UNREAD[c.id];
   const mark = readMark(c.id);
   return (window._msgs || []).filter(m => m.conversation_id === c.id && m.sender_id !== me.id && m.created_at > mark).length;
 }
@@ -3820,6 +3835,8 @@ function subscribe(){
       }
       if (currentConv && !$("#threadView").classList.contains("hidden")) { markRead(currentConv.id); await renderThread(); }
       await refreshConvs();
+      if (UNREAD) { if (m && m.conversation_id) { if (m.sender_id !== me.id) UNREAD[m.conversation_id] = (UNREAD[m.conversation_id] || 0) + 1; } }
+      setTimeout(function(){ loadUnreadCounts(); }, 600);
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, async () => {
       if (currentConv && !$("#threadView").classList.contains("hidden")) await renderThread();
