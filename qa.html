@@ -921,6 +921,7 @@ async function bootAfterLogin(){
   var user = null;
   try { var u = await sb.auth.getUser(); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
   if (!user) { var s = await getSessionRetry(2); user = s ? s.user : null; }
+  var hadSession = !!user;
   me = user;
   if (!me) {
     var cp0 = cachedProfile();
@@ -935,6 +936,10 @@ async function bootAfterLogin(){
       if (cp1 && cp1.id === me.id) { myProfile = cp1; }
       else { showAuth(); return; }
     } else if (!res || !res.data) {
+      if (!hadSession) {
+        try { localStorage.removeItem("sahra_profile"); } catch(e){}
+        showAuth(); return;
+      }
       $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.remove("hidden"); $("#mainScreen").classList.add("hidden");
       return;
     } else { myProfile = res.data; cacheProfile(res.data); }
