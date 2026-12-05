@@ -1487,6 +1487,7 @@ function renderChats(){
   $("#btnFindFriend").onclick = openFriendSheet;
 
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
+  if (archivedOnly && !archivedList.length) archivedOnly = false;
   if (archivedList.length) {
     const ar = el("div", "archrow");
     ar.innerHTML = `<span style="font-size:16px">🗄️</span><b style="flex:1">${L("المؤرشفة", "Archived")}</b><span class="small">${archivedList.length}</span>`;
