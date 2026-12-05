@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z17">
+<meta name="app-build" content="20261205z18">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2564,6 +2564,75 @@ async function openStars(){
   });
 }
 
+/* ===== batch5: draggable call float + hardware back ===== */
+(function(){
+  var f = document.getElementById("callFloat");
+  if (!f) return;
+  var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false;
+  function save(){
+    var r = f.getBoundingClientRect();
+    try { localStorage.setItem("alaela:cfPos", JSON.stringify({ l: r.left, t: r.top })); } catch(e){}
+  }
+  window.__cfRestorePos = function(){
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem("alaela:cfPos") || "null"); } catch(e){}
+    if (!p) return;
+    var w = f.offsetWidth || 104, h = f.offsetHeight || 150;
+    var l = Math.min(Math.max(4, p.l), innerWidth - w - 4), t = Math.min(Math.max(4, p.t), innerHeight - h - 4);
+    f.style.left = l + "px"; f.style.top = t + "px"; f.style.bottom = "auto"; f.style.right = "auto";
+  };
+  f.addEventListener("pointerdown", function(e){
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    dragging = true; moved = false;
+    var r = f.getBoundingClientRect();
+    sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+    try { f.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  f.addEventListener("pointermove", function(e){
+    if (!dragging) return;
+    var dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    moved = true;
+    var w = f.offsetWidth || 104, h = f.offsetHeight || 150;
+    var l = Math.min(Math.max(4, ox + dx), innerWidth - w - 4);
+    var t = Math.min(Math.max(4, oy + dy), innerHeight - h - 4);
+    f.style.left = l + "px"; f.style.top = t + "px"; f.style.bottom = "auto"; f.style.right = "auto";
+    if (e.cancelable) e.preventDefault();
+  });
+  f.addEventListener("pointerup", function(){
+    if (!dragging) return;
+    dragging = false;
+    if (moved) { save(); f.dataset.dragged = "1"; setTimeout(function(){ delete f.dataset.dragged; }, 450); }
+  });
+  f.addEventListener("pointercancel", function(){ dragging = false; });
+  f.addEventListener("click", function(e){
+    if (moved || f.dataset.dragged) { e.stopPropagation(); e.preventDefault(); moved = false; }
+  }, true);
+})();
+window.alaelaBack = function(){
+  try {
+    var byId = function(id){ return document.getElementById(id); };
+    if (byId("searchWrap")) { closeSearch(); return true; }
+    if (byId("fwdSheet")) { byId("fwdSheet").remove(); return true; }
+    if (byId("rowMenu")) { closeRowMenu(); return true; }
+    if (byId("msgMenu")) { closeMsgMenu(); return true; }
+    if (byId("grpInfo")) { closeGroupInfo(); return true; }
+    if (byId("callLog")) { closeCallLog(); return true; }
+    if (byId("starsWrap")) { closeStars(); return true; }
+    if (byId("emojiPanel")) { closeEmojiPanel(); return true; }
+    if (byId("pvWrap")) { byId("pvWrap").remove(); return true; }
+    var cs = byId("callScreen");
+    if (typeof call !== "undefined" && call && cs && !cs.classList.contains("hidden")) { minimizeCall(); return true; }
+    if (!$("#threadView").classList.contains("hidden")) {
+      if (REC && REC.mr) stopRec(true);
+      currentConv = null;
+      showView("chats");
+      return true;
+    }
+    return false;
+  } catch(e) { return false; }
+};
+
 async function sendMessage(text, imageUrl, sticker){
   if (!currentConv) return;
   if (!text && !imageUrl && !sticker) return;
@@ -2973,7 +3042,7 @@ function minimizeCall(){
   var f = document.getElementById("callFloat");
   var rv = document.getElementById("remoteVideo");
   if (f && rv && call.kind === "video" && call.remoteOn) { rv.classList.remove("hidden"); f.appendChild(rv); }
-  if (f) { f.classList.remove("hidden"); f.onclick = restoreCall; }
+  if (f) { f.classList.remove("hidden"); f.onclick = restoreCall; if (window.__cfRestorePos) window.__cfRestorePos(); }
   var cs = document.getElementById("callScreen");
   if (cs) cs.classList.add("hidden");
   syncFloat();
