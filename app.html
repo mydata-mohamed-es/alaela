@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205r">
+<meta name="app-build" content="20261205s">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -614,8 +614,8 @@ body{
 </div>
 
 
-<div id="welcome" class="hidden" aria-hidden="true">
-  <div class="wl-stage" id="wlStage"></div>
+<div id="welcome" aria-hidden="false">
+  <div class="wl-stage" id="wlStage"><div class="wl-word script write" dir="ltr">hello</div></div>
   <div class="wl-name" id="wlName">Sahret El3eila<span class="wl-sub" id="wlSub">سهرة العيلة</span></div>
   <button class="wl-skip" id="wlSkip">تخطي</button>
   <div class="wl-bar" id="wlBar"></div>
@@ -647,7 +647,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205r"></script>
+<script src="supabase.js?v=20261205s"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -791,7 +791,7 @@ function showBanned(){
     + '<button class="btn ghost small" id="btnBannedLogout" style="margin-top:16px">خروج</button>';
   $("#btnBannedLogout").onclick = doLogout;
 }
-function showAuth(){
+function showAuth(){ window.BOOT_DONE = true;
   $("#authScreen").classList.remove("hidden");
   $("#joinScreen").classList.add("hidden");
   $("#mainScreen").classList.remove("hidden");
@@ -847,6 +847,7 @@ async function bootAfterLogin(){
   setTimeout(checkPendingCalls, 1500);
   document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") setTimeout(checkPendingCalls, 800); });
   showView("chats");
+  window.BOOT_DONE = true;
   checkUpdate();
 }
 $("#btnJoin").onclick = async () => {
@@ -2956,9 +2957,17 @@ function wlStop(){
   wlMarkSeen();
   var w = document.getElementById("welcome");
   if (!w) return;
-  w.classList.add("gone");
-  w.setAttribute("aria-hidden", "true");
-  wlTimers.push(setTimeout(function(){ w.classList.add("hidden"); }, 800));
+  var finish = function(){
+    w.classList.add("gone");
+    w.setAttribute("aria-hidden", "true");
+    wlTimers.push(setTimeout(function(){ w.classList.add("hidden"); }, 800));
+  };
+  if (window.BOOT_DONE) return finish();
+  var tries = 0;
+  var iv = setInterval(function(){
+    tries++;
+    if (window.BOOT_DONE || tries > 15) { clearInterval(iv); finish(); }
+  }, 100);
 }
 function wlPlaying(){
   var w = document.getElementById("welcome");
@@ -3001,8 +3010,19 @@ function playWelcome(force){
   if (skip) skip.onclick = function(ev){ ev.stopPropagation(); wlStop(); };
   var w = document.getElementById("welcome");
   if (w) w.onclick = function(){ wlStop(); };
-  var start = function(){ try { playWelcome(); } catch(e){} };
-  // greet immediately: kick the font off in the background and draw right away
+  var start = function(){
+    try {
+      if (!wlPlaying()) return;
+      var st = document.getElementById("wlStage");
+      if (!st || !st.querySelector(".wl-word")) { playWelcome(); return; }
+      wlTimers.push(setTimeout(function(){
+        if (st) st.innerHTML = "";
+        var nm = document.getElementById("wlName"); if (nm) nm.classList.add("on");
+        var bar = document.getElementById("wlBar"); if (bar) bar.style.width = "100%";
+      }, 2150));
+      wlTimers.push(setTimeout(function(){ wlStop(); }, 3150));
+    } catch(e){}
+  };
   try { if (document.fonts && document.fonts.load) document.fonts.load('700 40px "Dancing Script"').catch(function(){}); } catch(e){}
   start();
 })();
@@ -3070,7 +3090,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205r";
+var APP_BUILD = "20261205s";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
