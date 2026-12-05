@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z45">
+<meta name="app-build" content="20261205z46">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3532,7 +3532,7 @@ function openMsgInfo(m){
   }
   sh.innerHTML = '<b style="font-size:15px">معلومات الرسالة</b>'
     + line("اتبعتت", fmtClock(m.created_at), true)
-    + line("وصلت", m.delivered_at ? fmtClock(m.delivered_at) : "لسه", !!m.delivered_at)
+    + (isG ? "" : line("وصلت", m.delivered_at ? fmtClock(m.delivered_at) : "لسه", !!m.delivered_at))
     + (isG ? "" : line("اتقرت", m.read_at ? fmtClock(m.read_at) : "لسه", !!m.read_at))
     + (isG ? '<div id="miGroup" style="margin-top:6px;font-size:13px;opacity:.6">بنجيب مين شاف الرسالة...</div>' : "")
     + (m.edited_at ? line("اتعدلت", fmtClock(m.edited_at), true) : "")
@@ -5238,7 +5238,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z45";
+var APP_BUILD = "20261205z46";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
