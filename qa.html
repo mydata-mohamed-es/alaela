@@ -136,6 +136,10 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 .bubble .who{font-size:11px;opacity:.7;margin-bottom:3px}
 .bubble img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .bubble img.chatvid{max-width:220px;max-height:200px;border-radius:12px;display:block;background:#000}
+.vidwrap{position:relative;display:inline-block;line-height:0}
+.vidplay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;border:0;background:rgba(8,12,18,.62);color:#fff;font-size:20px;line-height:52px;text-align:center;cursor:pointer;padding:0;padding-inline-start:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.vidwrap.playing .vidplay{display:none}
+.vidwrap.playing video.chatvid{max-width:260px;max-height:260px}
 .chatfile{display:flex;align-items:center;gap:10px;padding:6px 2px;min-width:180px;cursor:pointer}
 .chatfile .fic{font-size:26px}
 .chatfile .fname{font-size:14px;word-break:break-all}
@@ -1827,7 +1831,7 @@ function bubbleFor(m, byId){
   if (!m.deleted_at && !isSticker && m.body && isEmojiOnly(m.body)) { b.classList.add("eo-b"); bodyTxt = '<span class="eo">' + bodyTxt + '</span>'; }
   const img = (!m.deleted_at && m.image_url) ? `<img class="chatimg" src="${esc(m.image_url)}">` : "";
   const aud = (!m.deleted_at && m.audio_url) ? audioHTML(m) : "";
-  const vid = (!m.deleted_at && m.video_url) ? `<video class="chatvid" src="${esc(m.video_url)}" controls playsinline preload="metadata"></video>` : "";
+  const vid = (!m.deleted_at && m.video_url) ? `<div class="vidwrap"><video class="chatvid" src="${esc(m.video_url)}" playsinline preload="metadata"></video><button class="vidplay" type="button" aria-label="تشغيل">▶</button></div>` : "";
   const fil = (!m.deleted_at && m.file_url) ? fileHTML(m) : "";
   const edited = (!m.deleted_at && m.edited_at) ? ' <span class="edited">معدلة</span>' : "";
   const fwd = (!m.deleted_at && m.forwarded) ? '<span class="fwdchip">↗ محوّلة</span>' : "";
@@ -1835,6 +1839,15 @@ function bubbleFor(m, byId){
     `<div class="stamp">${new Date(m.created_at).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}${edited}${mine ? tickFor(m) : ""}</div>` +
     reactionsHTML(m.id);
   wireVoice(b);
+  b.querySelectorAll(".vidplay").forEach(function(pb){
+    pb.onclick = function(ev){
+      ev.stopPropagation();
+      var w = pb.parentElement, v = w.querySelector("video");
+      w.classList.add("playing");
+      v.controls = true;
+      v.play().catch(function(){});
+    };
+  });
   b.querySelectorAll("img.chatimg").forEach(function(im){
     im.onclick = function(ev){ ev.stopPropagation(); openPhotoViewer(im.src); };
   });
