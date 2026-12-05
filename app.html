@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z27">
+<meta name="app-build" content="20261205z28">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2559,6 +2559,7 @@ function ensureGPeer(uid){
     var cs = pc.connectionState;
     if (cs === "connected") { p.state = "connected"; if (!GCALL.startedAt) GCALL.startedAt = Date.now(); }
     else if (cs === "failed" || cs === "disconnected" || cs === "closed") { p.state = "lost"; }
+    try { flushGPeer(uid); } catch(e){}
     renderGCall();
   };
   return p;
@@ -2570,7 +2571,24 @@ function maybeGOffer(uid){
   p.offered = true;
   p.pc.createOffer().then(function(o){ return p.pc.setLocalDescription(o); }).then(function(){
     sendGroupSig("offer", { sdp: p.pc.localDescription.sdp, type: p.pc.localDescription.type }, uid);
+    scheduleGFlush(uid);
   }).catch(function(){ p.offered = false; });
+}
+function flushGPeer(uid){
+  if (!GCALL) return;
+  var p = GCALL.peers[uid];
+  if (!p) return;
+  if (p.pendingAnswer && p.pc.signalingState === "have-local-offer") {
+    var a = p.pendingAnswer; p.pendingAnswer = null;
+    p.pc.setRemoteDescription(new RTCSessionDescription(a)).catch(function(){});
+  }
+  if (p.pc.remoteDescription && p.pendingIce && p.pendingIce.length) {
+    var q = p.pendingIce; p.pendingIce = [];
+    q.forEach(function(c){ try { p.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){}); } catch(e){} });
+  }
+}
+function scheduleGFlush(uid){
+  [200, 700, 1600, 3000].forEach(function(ms){ setTimeout(function(){ try { flushGPeer(uid); } catch(e){} }, ms); });
 }
 async function handleGroupSig(sg){
   if (!GCALL || !sg || sg.call_id !== GCALL.id) return;
@@ -2604,10 +2622,16 @@ async function handleGroupSig(sg){
     } catch(e){}
   } else if (sg.kind === "answer") {
     var pa = GCALL.peers[uid];
-    if (pa && pa.pc.signalingState === "have-local-offer") { pa.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).catch(function(){}); }
+    if (pa) {
+      if (pa.pc.signalingState === "have-local-offer") { pa.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).catch(function(){}); }
+      else { pa.pendingAnswer = sg.payload; scheduleGFlush(uid); }
+    }
   } else if (sg.kind === "ice") {
     var pi = GCALL.peers[uid];
-    if (pi && pi.pc.remoteDescription) { pi.pc.addIceCandidate(new RTCIceCandidate(sg.payload)).catch(function(){}); }
+    if (pi) {
+      if (pi.pc.remoteDescription) { pi.pc.addIceCandidate(new RTCIceCandidate(sg.payload)).catch(function(){}); }
+      else { pi.pendingIce = pi.pendingIce || []; pi.pendingIce.push(sg.payload); scheduleGFlush(uid); }
+    }
   }
 }
 async function subscribeGroupCall(){
