@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205q">
+<meta name="app-build" content="20261205r">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -499,7 +499,7 @@ body{
   filter:blur(16px) saturate(1.05);transform:scale(1.06)}
 #welcome:after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:radial-gradient(75% 55% at 50% 30%,rgba(var(--glass-rgb),.10),transparent 70%),rgba(4,6,10,.52)}
-#welcome.gone{opacity:0;pointer-events:none;transform:scale(1.03);transition:opacity 1.05s ease,transform 1.05s ease}
+#welcome.gone{opacity:0;pointer-events:none;transform:scale(1.03);transition:opacity .85s ease,transform .85s ease}
 #welcome .wl-stage,#welcome .wl-name{position:relative;z-index:1}
 #welcome .wl-skip,#welcome .wl-bar{z-index:1}
 #welcome .wl-stage{grid-row:2;position:relative;width:100%;height:min(34vh,220px);display:grid;place-items:center;padding:0 18px}
@@ -510,7 +510,7 @@ body{
 #welcome .wl-word.rtl{clip-path:inset(0 0 0 100%);-webkit-clip-path:inset(0 0 0 100%)}
 #welcome .wl-word.script{font-family:"Dancing Script","Segoe Script",cursive;font-weight:700}
 #welcome .wl-word.ruqaa{font-family:"Aref Ruqaa","Noto Naskh Arabic",serif;font-weight:700;font-size:clamp(52px,16.5vw,98px)}
-#welcome .wl-word.write{opacity:1;animation:wlW 2.4s cubic-bezier(.42,.02,.32,1) forwards}
+#welcome .wl-word.write{opacity:1;animation:wlW 1.8s cubic-bezier(.42,.02,.32,1) forwards}
 #welcome .wl-word.rtl.write{animation-name:wlWR}
 @keyframes wlW{from{clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
 @keyframes wlWR{from{clip-path:inset(0 0 0 100%);-webkit-clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
@@ -647,7 +647,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205q"></script>
+<script src="supabase.js?v=20261205r"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -835,10 +835,7 @@ async function bootAfterLogin(){
   applyLangDir(); watchLang(); translateTree();
   applyTheme(myProfile.theme);
   try {
-    if (myProfile.theme && myProfile.theme.welcomed) {
-      localStorage.setItem(WKEY, "1");
-      if (wlPlaying()) wlStop();
-    }
+    // greeting plays on every open now, so nothing stops it here
   } catch(e){}
   if (myProfile.banned) { showBanned(); return; }
   $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.remove("hidden");
@@ -2980,7 +2977,7 @@ function playWelcome(force){
   name.classList.remove("on");
   bar.style.width = "0%";
   wlMarkSeen();
-  var step = 3600, t0 = 0;
+  var step = 2400, t0 = 0;
   WELCOME_WORDS.forEach(function(wd, i){
     var d = document.createElement("div");
     d.className = "wl-word " + wd.cls + (wd.rtl ? " rtl" : "");
@@ -2989,7 +2986,7 @@ function playWelcome(force){
     stage.appendChild(d);
     wlTimers.push(setTimeout(function(){
       d.classList.add("write");
-      wlTimers.push(setTimeout(function(){ d.style.transition = "opacity .6s ease"; d.style.opacity = "0"; }, 2950));
+      wlTimers.push(setTimeout(function(){ d.style.transition = "opacity .5s ease"; d.style.opacity = "0"; }, 2150));
     }, t0 + i * step));
     wlTimers.push(setTimeout(function(){ bar.style.width = Math.round(((i + 1) / (WELCOME_WORDS.length + 1)) * 100) + "%"; }, t0 + i * step + 900));
   });
@@ -2997,14 +2994,14 @@ function playWelcome(force){
   wlTimers.push(setTimeout(function(){ stage.querySelectorAll(".wl-word").forEach(function(n){ n.remove(); }); name.classList.add("on"); bar.style.width = "100%"; }, afterWords));
   wlTimers.push(setTimeout(function(){
     wlStop();
-  }, afterWords + 2600));
+  }, afterWords + 700));
 }
 (function(){
   var skip = document.getElementById("wlSkip");
   if (skip) skip.onclick = function(ev){ ev.stopPropagation(); wlStop(); };
   var w = document.getElementById("welcome");
   if (w) w.onclick = function(){ wlStop(); };
-  var start = function(){ try { if (!wlSeen()) playWelcome(); } catch(e){} };
+  var start = function(){ try { playWelcome(); } catch(e){} };
   // greet immediately: kick the font off in the background and draw right away
   try { if (document.fonts && document.fonts.load) document.fonts.load('700 40px "Dancing Script"').catch(function(){}); } catch(e){}
   start();
@@ -3073,7 +3070,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205q";
+var APP_BUILD = "20261205r";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
