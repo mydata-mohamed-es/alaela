@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z49">
+<meta name="app-build" content="20261205z50">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2926,7 +2926,7 @@ async function openMediaGallery(c){
   if (!c) return;
   closeMediaGallery();
   var w = document.createElement("div"); w.id = "mediaGal";
-  w.style.cssText = "position:fixed;inset:0;z-index:575;background:rgba(8,10,16,.98);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))";
+  w.style.cssText = "position:fixed;inset:0;z-index:575;background:#080a10;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))";
   w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
     + '<button class="btn ghost small" id="mgClose">رجوع</button><b style="font-size:16px">الصور والفيديو والملفات</b><span style="width:56px"></span></div>'
     + '<div class="row" style="gap:8px;margin-top:12px"><button class="btn small" id="mgTabP" style="flex:1">صور</button><button class="btn small ghost" id="mgTabV" style="flex:1">فيديو</button><button class="btn small ghost" id="mgTabF" style="flex:1">ملفات</button></div>'
@@ -5317,7 +5317,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z49";
+var APP_BUILD = "20261205z50";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
