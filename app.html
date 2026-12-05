@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z25">
+<meta name="app-build" content="20261205z26">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1927,6 +1927,7 @@ function openRowMenu(c) {
   ov.id = 'rowMenu';
   var sheet = el('div', 'sheet');
   sheet.innerHTML = '<b>' + esc(convTitle(c)) + '</b>'
+    + (c.kind === "group" ? '<button data-a="gcall">مكالمة جماعية</button>' : '')
     + '<button data-a="pin">' + (pref.pinned_at ? L('إلغاء التثبيت', 'Unpin') : L('تثبيت المحادثة', 'Pin chat')) + '</button>'
     + '<button data-a="mute">' + (pref.muted ? L('إلغاء الكتم', 'Unmute') : L('كتم الإشعارات', 'Mute')) + '</button>'
     + '<button data-a="wall">' + L('خلفية الشات', 'Chat wallpaper') + '</button>'
@@ -1942,6 +1943,7 @@ function openRowMenu(c) {
       var a = b.dataset.a;
       closeRowMenu();
       if (a === 'cancel') return;
+      if (a === 'gcall') { currentConv = c; startGroupCall(); return; }
       if (a === 'wall') { currentConv = c; openWallSheet(); return; }
       if (a === 'pin') {
         await setConvPref(c.id, { pinned_at: pref.pinned_at ? null : new Date().toISOString() });
@@ -2497,6 +2499,169 @@ function openPeerInfo(c){
     if (r2.error) return toast("مش عارف أحظره");
     toast("اتحظر"); close(); await loadAll();
   };
+}
+/* ===== group voice calls (mesh, up to 5 people) ===== */
+var GCALL = null, gcallTick = null;
+function gcallPeerName(uid){ var p = profOf(uid); return (p && (p.nickname || p.name)) || String(uid).slice(0, 6); }
+function renderGCall(){
+  var w = document.getElementById("gcallScreen");
+  if (!GCALL) { if (w) { try { w.remove(); } catch(e){} } clearInterval(gcallTick); gcallTick = null; return; }
+  if (!w) {
+    w = document.createElement("div"); w.id = "gcallScreen";
+    w.style.cssText = "position:fixed;inset:0;z-index:560;background:radial-gradient(120% 80% at 50% 0%, #16233f, #070a12 70%);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom))";
+    document.body.appendChild(w);
+  }
+  var ids = Object.keys(GCALL.peers || {});
+  var list = ids.length ? ids.map(function(uid){
+    var st = (GCALL.peers[uid] || {}).state || "connecting";
+    return '<div class="row" style="justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);margin-bottom:6px">'
+      + '<span>' + esc(gcallPeerName(uid)) + '</span>'
+      + '<span class="small" style="opacity:.75">' + (st === "connected" ? "متصل" : "بيوصل...") + '</span></div>';
+  }).join("") : '<div class="small" style="opacity:.6;text-align:center;padding:14px">مستنيين حد يدخل...</div>';
+  var dur = GCALL.startedAt ? fmtDur(Math.floor((Date.now() - GCALL.startedAt)/1000)) : "";
+  w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
+    + '<button class="btn ghost small" id="gcMin">تصغير</button><b style="font-size:16px">مكالمة جماعية</b><span style="width:56px"></span></div>'
+    + '<div style="text-align:center;margin:16px 0 6px"><div style="font-size:13px;opacity:.7" id="gcDur">' + dur + '</div>'
+    + '<div style="font-size:15px;opacity:.9;margin-top:4px">' + esc((currentConv && convTitle(currentConv)) || "الجروب") + '</div></div>'
+    + '<div id="gcList" style="flex:1;overflow-y:auto;margin-top:10px">' + list + '</div>'
+    + '<div class="row" style="gap:10px;justify-content:center;margin-top:12px">'
+    + '<button class="cbtn' + (GCALL.muted ? " on" : "") + '" id="gcMute" title="كتم">🎙</button>'
+    + '<button class="cbtn danger" id="gcEnd" title="إنهاء">📵</button></div>';
+  w.querySelector("#gcEnd").onclick = function(){ endGroupCall(true); };
+  w.querySelector("#gcMute").onclick = function(){
+    if (!GCALL || !GCALL.local) return;
+    var t = GCALL.local.getAudioTracks()[0]; if (!t) return;
+    t.enabled = !t.enabled; GCALL.muted = !t.enabled; renderGCall();
+  };
+  w.querySelector("#gcMin").onclick = function(){ try { w.style.display = "none"; } catch(e){} };
+  if (!gcallTick) gcallTick = setInterval(function(){ var d = document.getElementById("gcDur"); if (d && GCALL && GCALL.startedAt) d.textContent = fmtDur(Math.floor((Date.now() - GCALL.startedAt)/1000)); }, 1000);
+}
+function attachRemoteAudio(uid, stream){
+  var a = document.getElementById("gcAudio-" + uid);
+  if (!a) { a = document.createElement("audio"); a.id = "gcAudio-" + uid; a.autoplay = true; a.style.display = "none"; document.body.appendChild(a); }
+  try { a.srcObject = stream; a.play().catch(function(){}); } catch(e){}
+}
+async function sendGroupSig(kind, payload, to){
+  if (!GCALL) return;
+  try { await sb.from("call_signals").insert({ call_id: GCALL.id, from_user: me.id, kind: kind, payload: payload || {}, to_user: to || null }); } catch(e){}
+}
+function ensureGPeer(uid){
+  if (!GCALL) return null;
+  if (GCALL.peers[uid]) return GCALL.peers[uid];
+  var pc = new RTCPeerConnection(CALL_ICE);
+  var p = { pc: pc, state: "connecting", offered: false };
+  GCALL.peers[uid] = p;
+  try { GCALL.local.getTracks().forEach(function(t){ pc.addTrack(t, GCALL.local); }); } catch(e){}
+  pc.onicecandidate = function(e){ if (e.candidate) sendGroupSig("ice", e.candidate.toJSON(), uid); };
+  pc.ontrack = function(e){ p.state = "connected"; attachRemoteAudio(uid, e.streams[0]); renderGCall(); };
+  pc.onconnectionstatechange = function(){
+    if (!GCALL || !GCALL.peers[uid]) return;
+    var cs = pc.connectionState;
+    if (cs === "connected") { p.state = "connected"; if (!GCALL.startedAt) GCALL.startedAt = Date.now(); }
+    else if (cs === "failed" || cs === "disconnected" || cs === "closed") { p.state = "lost"; }
+    renderGCall();
+  };
+  return p;
+}
+function maybeGOffer(uid){
+  if (!GCALL || !GCALL.local || !uid) return;
+  var p = ensureGPeer(uid);
+  if (!p || p.offered || p.pc.signalingState !== "stable") return;
+  if (String(me.id) > String(uid)) return;
+  p.offered = true;
+  p.pc.createOffer().then(function(o){ return p.pc.setLocalDescription(o); }).then(function(){
+    sendGroupSig("offer", { sdp: p.pc.localDescription.sdp, type: p.pc.localDescription.type }, uid);
+  }).catch(function(){ p.offered = false; });
+}
+function handleGroupSig(sg){
+  if (!GCALL || !sg || sg.call_id !== GCALL.id) return;
+  if (sg.from_user === me.id) return;
+  if (sg.to_user && sg.to_user !== me.id) return;
+  if (GCALL.seen[sg.id]) return;
+  GCALL.seen[sg.id] = 1;
+  var uid = sg.from_user;
+  if (sg.kind === "join") {
+    ensureGPeer(uid); maybeGOffer(uid); renderGCall();
+    sendGroupSig("here", { name: me.nickname || "" }, uid);
+  } else if (sg.kind === "here") {
+    ensureGPeer(uid); maybeGOffer(uid); renderGCall();
+  } else if (sg.kind === "leave") {
+    var p = GCALL.peers[uid];
+    if (p) { try { p.pc.close(); } catch(e){} delete GCALL.peers[uid]; }
+    var a = document.getElementById("gcAudio-" + uid); if (a) { try { a.srcObject = null; a.remove(); } catch(e){} }
+    renderGCall();
+  } else if (sg.kind === "offer") {
+    var pp = ensureGPeer(uid);
+    pp.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).then(function(){ return pp.pc.createAnswer(); }).then(function(a){
+      return pp.pc.setLocalDescription(a);
+    }).then(function(){
+      sendGroupSig("answer", { sdp: pp.pc.localDescription.sdp, type: pp.pc.localDescription.type }, uid);
+    }).catch(function(){});
+  } else if (sg.kind === "answer") {
+    var pa = GCALL.peers[uid];
+    if (pa && pa.pc.signalingState === "have-local-offer") { pa.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).catch(function(){}); }
+  } else if (sg.kind === "ice") {
+    var pi = GCALL.peers[uid];
+    if (pi && pi.pc.remoteDescription) { pi.pc.addIceCandidate(new RTCIceCandidate(sg.payload)).catch(function(){}); }
+  }
+}
+async function subscribeGroupCall(){
+  var r = await sb.from("call_signals").select("*").eq("call_id", GCALL.id).order("id");
+  (r.data || []).forEach(function(sg){ try { handleGroupSig(sg); } catch(e){} });
+  GCALL.chan = sb.channel("gcall:" + GCALL.id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_signals", filter: "call_id=eq." + GCALL.id }, function(pl){ try { handleGroupSig(pl.new); } catch(e){} })
+    .subscribe();
+}
+async function joinGroupCall(row){
+  if (GCALL) return;
+  GCALL = { id: row.id, convId: row.conversation_id, peers: {}, seen: {}, local: null, chan: null, startedAt: 0, muted: false };
+  renderGCall();
+  var st = null;
+  try {
+    st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch(e) {
+    toast("محتاج إذن المايك");
+    GCALL = null; renderGCall(); return;
+  }
+  if (!GCALL) { try { st.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} return; }
+  GCALL.local = st;
+  callAudio(true);
+  await subscribeGroupCall();
+  await sendGroupSig("join", { name: me.nickname || "" }, null);
+  renderGCall();
+}
+async function startGroupCall(){
+  if (call || GCALL) { toast("في مكالمة شغالة"); return; }
+  if (!currentConv || currentConv.kind !== "group") { toast("المكالمة الجماعية للجروبات بس"); return; }
+  var gid = currentConv.id;
+  var r = await sb.from("calls").select("*").eq("conversation_id", gid).eq("is_group", true).is("ended_at", null).order("created_at", { ascending: false }).limit(1);
+  var row = (r.data || [])[0] || null;
+  if (!row) {
+    var ins = await sb.from("calls").insert({ caller: me.id, callee: null, conversation_id: gid, kind: "group-voice", status: "ringing", is_group: true }).select().single();
+    if (ins.error) { toast("المكالمة مبتدأتش"); return; }
+    row = ins.data;
+  }
+  await joinGroupCall(row);
+}
+async function endGroupCall(notify){
+  if (!GCALL) return;
+  var g = GCALL;
+  GCALL = null;
+  clearInterval(gcallTick); gcallTick = null;
+  try { await sendGroupSigFor(g, "leave", {}); } catch(e){}
+  Object.keys(g.peers || {}).forEach(function(uid){
+    try { g.peers[uid].pc.close(); } catch(e){}
+    var a = document.getElementById("gcAudio-" + uid); if (a) { try { a.srcObject = null; a.remove(); } catch(e){} }
+  });
+  try { if (g.local) g.local.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+  if (g.chan) { try { sb.removeChannel(g.chan); } catch(e){} }
+  callAudio(false);
+  renderGCall();
+  try { await sb.from("calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", g.id).eq("caller", me.id); } catch(e){}
+}
+async function sendGroupSigFor(g, kind, payload, to){
+  if (!g) return;
+  try { await sb.from("call_signals").insert({ call_id: g.id, from_user: me.id, kind: kind, payload: payload || {}, to_user: to || null }); } catch(e){}
 }
 var MISSED = [];
 function missedSeenMs(){ try { return parseInt(localStorage.getItem("alaela:missedSeenMs") || "0", 10) || 0; } catch(e){ return 0; } }
@@ -4041,6 +4206,7 @@ window.alaelaBack = function(){
     if (g("grpInfo")) { closeGroupInfo(); return true; }
     if (g("callLog")) { closeCallLog(); return true; }
     if (g("peerInfo")) { g("peerInfo").remove(); return true; }
+    if (typeof GCALL !== "undefined" && GCALL) { endGroupCall(true); return true; }
     if (g("starsWrap")) { closeStars(); return true; }
     if (g("stickerPick")) { closeStickerPicker(); return true; }
     if (g("emojiPanel")) { closeEmojiPanel(); return true; }
