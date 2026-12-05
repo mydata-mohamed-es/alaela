@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z31">
+<meta name="app-build" content="20261205z32">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -967,10 +967,18 @@ $("#btnJoin").onclick = async () => {
   await bootAfterLogin();
 };
 $("#btnLogout2").onclick = doLogout;
-async function doLogout(){ await sb.auth.signOut(); location.reload(); }
+async function doLogout(){
+  try { await sb.auth.signOut(); } catch(e){}
+  try { localStorage.removeItem("sahra_profile"); } catch(e){}
+  try { localStorage.removeItem(QKEY); } catch(e){}
+  location.reload();
+}
 
 /* ---------- data ---------- */
 async function loadAll(){
+  try { await loadAllInner(); } catch(e){ try { renderChats(); } catch(e2){} }
+}
+async function loadAllInner(){
   const [p, c, m, f] = await Promise.all([
     sb.from("profiles").select("*").order("created_at"),
     sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)"),
@@ -1191,13 +1199,17 @@ async function flushQueue(){
   if (!q.length || flushing || !navigator.onLine) return;
   flushing = true;
   const keep = [];
-  let sent = 0;
+  let sent = 0, failed = 0;
   for (const it of q) {
     const { error } = await sb.from("messages").insert({ conversation_id: it.conversation_id, sender_id: me.id, body: it.body, image_url: it.image_url, sticker: it.sticker || null, reply_to: it.reply_to || null });
-    if (error) keep.push(it); else sent++;
+    if (!error) { sent++; continue; }
+    const em = String((error && (error.message || error.details || error.hint)) || "");
+    const net = !navigator.onLine || /fetch|network|timeout|abort|offline/i.test(em);
+    if (net) keep.push(it); else failed++;
   }
   setQueue(keep);
   flushing = false;
+  if (failed) toast(failed === 1 ? "رسالة مبعتتش واتشالت من الطابور" : failed + " رسايل مبعتتش واتشالت من الطابور");
   if (sent) {
     toast("اتبعتت " + sent + (sent === 1 ? " رسالة" : " رسايل") + " كانت مستنية النت");
     await loadAll();
@@ -1513,10 +1525,16 @@ function createGroupScreen(){
       if (r.error) throw r.error;
       var cid = r.data;
       close();
-      await loadAll(); await refreshConvs();
+      try { await loadAll(); await refreshConvs(); } catch(e){}
       var c = (convs || []).find(function(x){ return x.id === cid; });
+      if (!c) {
+        try {
+          var r2 = await sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)").eq("id", cid).maybeSingle();
+          if (r2 && r2.data) { convs = [r2.data].concat(convs || []); c = r2.data; }
+        } catch(e){}
+      }
       toast("اتعمل الجروب");
-      if (c) openConv(c);
+      if (c) openConv(c); else renderChats();
     } catch(e) { this.disabled = false; showErr("#cgErr", "مش عارف أعمل الجروب، جرب تاني"); }
   };
 }
@@ -2762,6 +2780,10 @@ async function startGroupCall(kind){
   var wantVideo = (kind === "group-video");
   var r = await sb.from("calls").select("*").eq("conversation_id", gid).eq("is_group", true).is("ended_at", null).order("created_at", { ascending: false }).limit(1);
   var row = (r.data || [])[0] || null;
+  if (row && (Date.now() - new Date(row.created_at).getTime()) > 7200000) {
+    try { await sb.from("calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", row.id); } catch(e){}
+    row = null;
+  }
   if (!row) {
     var ins = await sb.from("calls").insert({ caller: me.id, callee: null, conversation_id: gid, kind: wantVideo ? "group-video" : "group-voice", status: "ringing", is_group: true }).select().single();
     if (ins.error) { toast("المكالمة مبتدأتش"); return; }
@@ -3167,7 +3189,13 @@ async function sendMessage(text, imageUrl, sticker){
     sticker: sticker || null, reply_to: rid, created_at: new Date().toISOString() };
   if (!navigator.onLine) { pushQueue(item); toast("مفيش نت: الرسالة هتتبعت لما يرجع"); await renderThread(); return; }
   const { error } = await sb.from("messages").insert({ conversation_id: currentConv.id, sender_id: me.id, body: text || null, image_url: imageUrl || null, sticker: sticker || null, reply_to: rid });
-  if (error) { pushQueue(item); toast("الرسالة مستنية النت وهتتبعت لوحدها"); await renderThread(); return; }
+  if (error) {
+    var em = String((error && (error.message || error.details || error.hint)) || "");
+    var net = !navigator.onLine || /fetch|network|timeout|abort|offline/i.test(em);
+    if (net) { pushQueue(item); toast("مفيش نت: الرسالة هتتبعت لما يرجع"); }
+    else { toast("الرسالة مبعتتش، جرب تاني"); }
+    await renderThread(); return;
+  }
   await renderThread(); await refreshConvs();
 }
 async function refreshConvs(){
@@ -3774,6 +3802,11 @@ function subscribe(){
       }
       if (m) {
         window._msgs = [m].concat(window._msgs || []);
+        if (!profOf(m.sender_id).nickname) {
+          sb.from("profiles").select("*").order("created_at").then(function(pr){
+            if (pr && pr.data && pr.data.length) { profiles = pr.data; renderChats(); if (currentConv && !$("#threadView").classList.contains("hidden")) renderThread(); }
+          }, function(){});
+        }
         var pp = PREFS[m.conversation_id];
         if (pp && pp.hidden) { delete pp.hidden; try { sb.from("conv_prefs").upsert({ user_id: me.id, conversation_id: m.conversation_id, hidden: false }, { onConflict: "user_id,conversation_id" }); } catch(e){} }
         renderChats();
@@ -3787,6 +3820,18 @@ function subscribe(){
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, async () => {
       if (currentConv && !$("#threadView").classList.contains("hidden")) await renderThread();
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members" }, async () => {
+      try {
+        const r2 = await sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)");
+        convs = r2.data || []; renderChats();
+      } catch(e){}
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, async () => {
+      try {
+        const r3 = await sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)");
+        convs = r3.data || []; renderChats();
+      } catch(e){}
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "presence" }, (p) => {
       const r = p && p.new;
@@ -4050,9 +4095,18 @@ async function sendSig(kind, payload){
 async function handleSig(s){
   if (!call || s.call_id !== call.id || s.from_user === me.id) return;
   if (call.seen[s.id]) return;
+  if (!call.pc) {
+    call.sigq = call.sigq || [];
+    if (call.sigq.length < 40 && !call.sigq.some(function(x){ return x.id === s.id; })) call.sigq.push(s);
+    setTimeout(function(){
+      if (!call || !call.pc || !call.sigq || !call.sigq.length) return;
+      var q = call.sigq; call.sigq = [];
+      q.forEach(function(x){ handleSig(x); });
+    }, 900);
+    return;
+  }
   call.seen[s.id] = 1;
   var pc = call.pc;
-  if (!pc) return;
   try {
     if (s.kind === "offer") {
       if (pc.signalingState !== "stable") return;
@@ -4110,7 +4164,12 @@ async function subscribeCall(id){
   callChan = sb.channel("call:" + id)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_signals", filter: "call_id=eq." + id }, function(p){ handleSig(p.new); })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "calls", filter: "id=eq." + id }, function(p){ onCallRow(p.new); })
-    .subscribe();
+    .subscribe(function(st){
+      if (st !== "SUBSCRIBED") return;
+      sb.from("call_signals").select("*").eq("call_id", id).order("id").then(function(rr){
+        (rr.data || []).forEach(function(x){ handleSig(x); });
+      }, function(){});
+    });
 }
 
 function onCallRow(row){
@@ -4637,7 +4696,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205y";
+var APP_BUILD = "20261205z32";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
