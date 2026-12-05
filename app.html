@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z2">
+<meta name="app-build" content="20261205z3">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1178,12 +1178,49 @@ function updateNavUnread(){
 }
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
-  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">+ جروب عائلي</button>
-     <button class="btn ghost small" id="btnInviteFromChats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px;margin-inline-end:4px"><path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/></svg> كود دعوة</button>`);
+  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">+ جروب عائلي</button>`);
   head.style.margin = "0 14px 12px";
   box.appendChild(head);
   $("#btnNewGroup").onclick = newGroup;
-  $("#btnInviteFromChats").onclick = () => { showView("members"); makeInvite("#inviteOut"); };
+
+  const find = el("div", "glass card");
+  find.style.margin = "0 14px 12px";
+  find.innerHTML = `<b>ابحث عن صديق</b>
+    <div class="small" style="margin-top:6px">ده كودك انت: <b id="myFriendCode" style="letter-spacing:1px">...</b>
+      <button class="btn ghost small" id="btnCopyMyCode" style="padding:2px 8px;margin-inline-start:6px">نسخ</button></div>
+    <div class="small" style="margin-top:6px">ابعت الكود ده لصاحبك، أو اكتب كود صاحبك هنا وهتتوصلوا على طول.</div>
+    <div class="field" style="margin-top:10px"><input id="friendCodeIn" placeholder="اكتب كود صاحبك" autocapitalize="characters"></div>
+    <div id="findErr" class="err hidden"></div>
+    <button class="btn blue" id="btnConnect" style="width:100%">اتوصل</button>`;
+  box.appendChild(find);
+  sb.rpc("my_code").then(function(r){ if (r && r.data) { const s = document.getElementById("myFriendCode"); if (s) s.textContent = r.data; } }).catch(function(){});
+  $("#btnCopyMyCode").onclick = function(){
+    const el2 = document.getElementById("myFriendCode");
+    const v = el2 ? el2.textContent : "";
+    navigator.clipboard.writeText(v).then(function(){ toast("اتنسخ"); }).catch(function(){ toast("الكود: " + v); });
+  };
+  $("#btnConnect").onclick = async function(){
+    const code = ($("#friendCodeIn").value || "").trim();
+    showErr("#findErr", null);
+    if (code.length < 4) return showErr("#findErr", "اكتب كود صحيح");
+    this.disabled = true;
+    try {
+      const { data, error } = await sb.rpc("connect_by_code", { p_code: code });
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      $("#friendCodeIn").value = "";
+      await loadAll(); await refreshConvs();
+      const c = row && row.cid ? (convs || []).find(function(x){ return x.id === row.cid; }) : null;
+      toast(row && row.nickname ? ("اتوصلتوا بـ " + row.nickname) : "اتوصلتوا");
+      if (c) openConv(c);
+    } catch(e) {
+      const m = (e && e.message) || "";
+      showErr("#findErr", m.indexOf("self") >= 0 ? "ده كودك انت، ابعت الكود لصاحبك وهو اللي يكتبه"
+        : m.indexOf("not found") >= 0 ? "مفيش حد بالكود ده، اتأكد منه"
+        : m.indexOf("bad code") >= 0 ? "الكود مش مظبوط"
+        : "مش عارف أوصلك دلوقتي، جرب تاني");
+    } finally { this.disabled = false; }
+  };
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
   if (archivedList.length) {
     const ar = el("div", "archrow");
