@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205w">
+<meta name="app-build" content="20261205y">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -647,12 +647,37 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205w"></script>
+<script src="supabase.js"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA";
-const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+let sb = null;
+try { sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } }); } catch(e) { sb = null; }
+function makeSb(){
+  try { sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } }); } catch(e) { sb = null; }
+  return !!sb;
+}
+function loadLib(cb){
+  if (window.supabase && (sb || makeSb())) return cb(true);
+  var s = document.createElement("script");
+  s.src = "supabase.js";
+  s.onload = function(){ cb(window.supabase ? makeSb() : false); };
+  s.onerror = function(){ cb(false); };
+  document.head.appendChild(s);
+}
+function stuckScreen(msg){
+  try {
+    if (document.getElementById("bootStuck")) return;
+    var d = document.createElement("div");
+    d.id = "bootStuck";
+    d.style.cssText = "position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:#070a10;color:#fff;text-align:center;padding:26px;font-family:inherit";
+    d.innerHTML = '<div><div style="font-size:16px;line-height:1.8;opacity:.9;margin-bottom:18px">' + msg + '</div><button id="bootRetry" style="font-family:inherit;font-size:15px;padding:11px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff">حاول تاني</button></div>';
+    document.body.appendChild(d);
+    d.querySelector("#bootRetry").onclick = function(){ location.reload(); };
+    window.addEventListener("online", function(){ location.reload(); });
+  } catch(e) {}
+}
 
 let me = null, myProfile = null, profiles = [], convs = [], posts = [], currentConv = null;
 let fileTarget = null; // 'post' | 'chat'
@@ -750,6 +775,19 @@ async function getSessionRetry(n){
   return null;
 }
 async function boot(){
+  if (!sb) {
+    var ok = await new Promise(function(res){ try { loadLib(res); } catch(e){ res(false); } });
+    if (!ok) {
+      await new Promise(function(r){ setTimeout(r, 1200); });
+      ok = await new Promise(function(res){ try { loadLib(res); } catch(e){ res(false); } });
+    }
+    if (!ok) {
+      var w0 = document.getElementById("welcome");
+      if (w0) { w0.classList.add("gone", "hidden"); }
+      stuckScreen("مفيش نت. اتأكد إن النت شغال وجرب تاني.");
+      return;
+    }
+  }
   var s = await getSessionRetry(3);
   me = s ? s.user : null;
   if (!me) {
@@ -3159,7 +3197,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205w";
+var APP_BUILD = "20261205y";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
@@ -3177,7 +3215,7 @@ async function checkBuild(){
   return false;
 }
 
-checkBuild().then(function(reloading){ if (!reloading) boot(); });
+checkBuild().then(function(reloading){ if (!reloading) boot(); }).catch(function(){ boot(); });
 </script>
 </body>
 </html>
