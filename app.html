@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205j">
+<meta name="app-build" content="20261205k">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -64,7 +64,8 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 #authSheet.on{animation:authDrop .44s cubic-bezier(.22,.9,.28,1) both}
 @keyframes authDrop{from{transform:translateY(-120%);opacity:0}to{transform:translateY(0);opacity:1}}
 #authSheet .authhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-#authSheet .authhead .logo{width:34px;height:34px;border-radius:11px;font-size:16px;margin:0;box-shadow:none;flex:0 0 auto}
+#authSheet .authhead .logo{width:34px;height:34px;border-radius:11px;font-size:16px;margin:0;box-shadow:none;flex:0 0 auto;overflow:hidden}
+#authSheet .authhead .logo img{width:100%;height:100%;object-fit:contain;display:block}
 #authSheet .authhead h1{font-size:16px;margin:0;letter-spacing:.2px}
 #authSheet .authhead .small{font-size:11px;margin-top:2px}
 #authSheet .tabs{margin-bottom:10px}
@@ -643,7 +644,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205j"></script>
+<script src="supabase.js?v=20261205k"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -3068,7 +3069,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205j";
+var APP_BUILD = "20261205k";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
