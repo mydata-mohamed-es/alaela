@@ -4158,6 +4158,9 @@ function ringPattern(ctx, t0, mode){
 }
 function startRing(mode){
   stopRing();
+  /* inside the Android app the ring is the phone's own ringtone, played by the
+     native side, so the page never plays a tone of its own */
+  if (nativeVersion()) { try { if (window.AndroidApp && window.AndroidApp.ring) { window.AndroidApp.ring(true); return; } } catch(e){} }
   var ctx = ringCtxInit();
   if (!ctx) return;
   RING.mode = mode;
@@ -4177,6 +4180,7 @@ function startRing(mode){
   }
 }
 function stopRing(){
+  if (nativeVersion()) { try { if (window.AndroidApp && window.AndroidApp.ring) window.AndroidApp.ring(false); } catch(e){} }
   RING.mode = null;
   if (RING.timer) { clearTimeout(RING.timer); RING.timer = null; }
   if (RING.vib) { clearInterval(RING.vib); RING.vib = null; try { navigator.vibrate(0); } catch(e){} }
