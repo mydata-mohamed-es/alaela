@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z52">
+<meta name="app-build" content="20261205z53">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3361,6 +3361,7 @@ async function joinGroupCall(row){
   var wantVideo = (row.kind === "group-video");
   GCALL = { id: row.id, convId: row.conversation_id, peers: {}, seen: {}, local: null, chan: null, startedAt: 0, muted: false, video: wantVideo, camOff: false };
   renderGCall();
+  await loadIce();
   var st = null;
   try {
     st = await navigator.mediaDevices.getUserMedia({
@@ -4532,13 +4533,13 @@ function subscribe(){
 
 
 /* ---------- calls (WebRTC, free) ---------- */
-var TURN_SERVERS = [
-  { urls: "turn:global.relay.metered.ca:80", username: "34735bdcdc90c237527bcecd", credential: "mxE8+pYkijYTs86I" },
-  { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "34735bdcdc90c237527bcecd", credential: "mxE8+pYkijYTs86I" },
-  { urls: "turn:global.relay.metered.ca:443", username: "34735bdcdc90c237527bcecd", credential: "mxE8+pYkijYTs86I" },
-  { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "34735bdcdc90c237527bcecd", credential: "mxE8+pYkijYTs86I" }
-];
-var CALL_ICE = { iceServers: [{ urls: ["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun2.l.google.com:19302"] }].concat(TURN_SERVERS) };
+var CALL_STUN = ["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun2.l.google.com:19302"];
+var CALL_ICE = { iceServers: [{ urls: CALL_STUN }] };
+async function loadIce(){
+  var ice = null;
+  try { var r = await sb.rpc("turn_config"); if (r && !r.error && Array.isArray(r.data) && r.data.length) ice = r.data; } catch(e){}
+  CALL_ICE = { iceServers: [{ urls: CALL_STUN }].concat(ice || []) };
+}
 var call = null, callChan = null, callTick = null;
 
 function callPeerId(c){ return ((c && c.conversation_members) || []).map(function(x){return x.user_id;}).filter(function(u){return u !== me.id;})[0]; }
@@ -4836,6 +4837,8 @@ async function joinCall(row, role){
   if (role === "caller") startRing("ringback");
   var ok = await openMedia();
   if (!ok || !call) return;
+  await loadIce();
+  if (!call) return;
   setupPC();
   await subscribeCall(row.id);
   if (role === "caller") {
@@ -5060,6 +5063,8 @@ async function acceptCall(){
   await sb.from("calls").update({ status: "answered", answered_at: new Date().toISOString() }).eq("id", call.id);
   var ok = await openMedia();
   if (!ok || !call) return;
+  await loadIce();
+  if (!call) return;
   setupPC();
   await subscribeCall(call.id);
 }
@@ -5416,7 +5421,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z52";
+var APP_BUILD = "20261205z53";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
