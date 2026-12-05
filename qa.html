@@ -838,6 +838,18 @@ $("#btnAuth").onclick = async () => {
           : e3.message.includes("full") ? "كود الدعوة ده خلص، اطلب كود جديد"
           : "مش عارف أنشئ الحساب");
       }
+      /* a fresh signup must leave a saved session behind, otherwise the next
+         open drops him back on the login screen */
+      var freshSes = null;
+      try { var gs = await sb.auth.getSession(); freshSes = gs && gs.data && gs.data.session; } catch(e){}
+      if (!freshSes) {
+        try { await sb.auth.signInWithPassword({ email: email, password: pass }); } catch(e){}
+        try { var gs2 = await sb.auth.getSession(); freshSes = gs2 && gs2.data && gs2.data.session; } catch(e){}
+      }
+      if (!freshSes) {
+        showErr("#authErr", "الحساب اتعمل. سجل دخول بنفس الاسم وكلمة السر.");
+        return;
+      }
       await bootAfterLogin();
     }
   } catch (e) {
