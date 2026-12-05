@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z20">
+<meta name="app-build" content="20261205z21">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -664,6 +664,7 @@ body{
     <button class="cbtn hidden" id="btnMute" title="كتم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
     <button class="cbtn hidden" id="btnCam" title="كاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/></svg></button>
     <button class="cbtn hidden" id="btnFlip" title="تبديل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a8 8 0 0 1 14-2M20 16a8 8 0 0 1-14 2"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></button>
+    <button class="cbtn hidden" id="btnUp" title="تحويل لفيديو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/><path d="M9 9.5v5M6.5 12h5"/></svg></button>
     <button class="cbtn hidden" id="btnMin" title="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
     <button class="cbtn danger hidden" id="btnHangup" title="إنهاء"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
     <button class="cbtn ok hidden" id="btnAccept" title="رد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
@@ -3274,6 +3275,51 @@ var call = null, callChan = null, callTick = null;
 function callPeerId(c){ return ((c && c.conversation_members) || []).map(function(x){return x.user_id;}).filter(function(u){return u !== me.id;})[0]; }
 function fmtDur(sec){ var m = Math.floor(sec/60), s2 = sec%60; return m + ":" + (s2 < 10 ? "0" : "") + s2; }
 function callAudio(on){ try { if (window.AndroidCall && window.AndroidCall.audio) window.AndroidCall.audio(!!on); } catch(e){} }
+async function renegotiate(){
+  if (!call || !call.pc) return;
+  try {
+    var o = await call.pc.createOffer();
+    await call.pc.setLocalDescription(o);
+    await sendSig("offer", { sdp: o.sdp, type: o.type });
+  } catch(e){}
+}
+async function setCallVideo(on){
+  if (!call || !call.pc || !call.local || !call.startedAt) return;
+  if (call._switching) return;
+  call._switching = true;
+  try {
+    if (on) {
+      if (call.kind === "video" && call.local.getVideoTracks().length) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("الجهاز مش بيدعم الكاميرا"); return; }
+      var t = await openCamTrack({ facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } });
+      if (!call) return;
+      if (!t) { toast("مش قادر أفتح الكاميرا"); return; }
+      try { call.local.addTrack(t); } catch(e){}
+      try { call.vidSender = call.pc.addTrack(t, call.local); } catch(e){ call.vidSender = null; }
+      call.devId = camTrackId(t); call.facing = camFacing(t) || "user";
+      call.kind = "video";
+      var lv = $("#localVideo");
+      if (lv) { lv.srcObject = call.local; lv.classList.toggle("mirror", call.facing !== "environment"); }
+      applyCallAudio(); renderCall();
+      await sendSig("media", { video: true });
+      await renegotiate();
+      try { await sb.from("calls").update({ kind: "video" }).eq("id", call.id); } catch(e){}
+    } else {
+      var vt = call.local.getVideoTracks()[0] || null;
+      if (call.vidSender) { try { call.pc.removeTrack(call.vidSender); } catch(e){} call.vidSender = null; }
+      if (vt) { try { call.local.removeTrack(vt); } catch(e){} try { vt.stop(); } catch(e){} }
+      call.kind = "voice"; call.remoteOn = false;
+      var lv2 = $("#localVideo");
+      if (lv2) { try { lv2.srcObject = null; } catch(e){} lv2.classList.add("hidden"); }
+      $("#remoteVideo").classList.add("hidden");
+      applyCallAudio(); renderCall();
+      await sendSig("media", { video: false });
+      await renegotiate();
+      try { await sb.from("calls").update({ kind: "voice" }).eq("id", call.id); } catch(e){}
+    }
+  } catch(e){ } finally { call._switching = false; }
+}
+
 function applyCallAudio(){
   if (!call) return;
   callAudio(true);
@@ -3372,6 +3418,8 @@ function renderCall(){
   $("#btnMute").classList.toggle("hidden", incoming);
   $("#btnCam").classList.toggle("hidden", incoming || !video);
   $("#btnFlip").classList.toggle("hidden", incoming || !video);
+  var upB = $("#btnUp");
+  if (upB) { upB.classList.toggle("hidden", incoming || !call.startedAt); upB.classList.toggle("on", video); upB.title = video ? "رجوع لمكالمة صوتية" : "تحويل لفيديو"; }
   $("#btnSpeaker").classList.toggle("hidden", incoming);
   $("#btnSpeaker").classList.toggle("on", !!call.speaker);
   $("#localVideo").classList.toggle("hidden", incoming || !video);
@@ -3419,8 +3467,11 @@ function setupPC(){
   call.local.getTracks().forEach(function(t){ pc.addTrack(t, call.local); });
   pc.onicecandidate = function(e){ if (e.candidate) sendSig("ice", e.candidate.toJSON()); };
   pc.ontrack = function(e){
-    $("#remoteVideo").srcObject = e.streams[0];
-    if (call && call.kind === "video") { call.remoteOn = true; renderCall(); }
+    var rv = $("#remoteVideo");
+    try {
+      if (!rv.srcObject || (e.streams[0] && rv.srcObject.id !== e.streams[0].id)) rv.srcObject = e.streams[0];
+    } catch(err){ try { rv.srcObject = e.streams[0]; } catch(e2){} }
+    if (call && call.kind === "video" && e.track && e.track.kind === "video") { call.remoteOn = true; renderCall(); }
   };
   pc.onconnectionstatechange = function(){
     if (!call) return;
@@ -3472,6 +3523,16 @@ async function handleSig(s){
     } else if (s.kind === "ice") {
       if (!pc.remoteDescription || !pc.remoteDescription.type) { call.pending.push(s.payload); return; }
       await pc.addIceCandidate(new RTCIceCandidate(s.payload));
+    } else if (s.kind === "media") {
+      var pv = !!(s.payload && s.payload.video);
+      if (pv) { call.kind = "video"; }
+      else {
+        call.kind = "voice"; call.remoteOn = false;
+        try { $("#remoteVideo").srcObject = null; } catch(e){}
+        $("#remoteVideo").classList.add("hidden");
+        $("#localVideo").classList.add("hidden");
+      }
+      applyCallAudio(); renderCall();
     } else if (s.kind === "bye") {
       endCall("ended");
     }
@@ -3769,6 +3830,7 @@ $("#btnHangup").onclick = function(){ endCall("ended"); };
 $("#btnMute").onclick = function(){ toggleMute(); };
 $("#btnCam").onclick = function(){ toggleCam(); };
 $("#btnFlip").onclick = function(){ flipCam(); };
+$("#btnUp").onclick = function(){ setCallVideo(!(call && call.kind === "video")); };
 $("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
 $("#btnMin").onclick = function(){ minimizeCall(); };
 
