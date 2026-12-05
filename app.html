@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z32">
+<meta name="app-build" content="20261205z42">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -135,7 +135,16 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 .bubble.mine{align-self:flex-end;background:#ededee;color:#0d0d0e;border-color:rgba(255,255,255,.9)}
 .bubble .who{font-size:11px;opacity:.7;margin-bottom:3px}
 .bubble img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
-.bubble img.chatimg{max-width:220px;max-height:200px;min-width:96px;width:auto;height:auto;object-fit:cover;border-radius:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.bubble img.chatvid{max-width:220px;max-height:200px;border-radius:12px;display:block;background:#000}
+.vidwrap{position:relative;display:inline-block;line-height:0}
+.vidplay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;border:0;background:rgba(8,12,18,.62);color:#fff;font-size:20px;line-height:52px;text-align:center;cursor:pointer;padding:0;padding-inline-start:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.vidwrap.playing .vidplay{display:none}
+.vidwrap.playing video.chatvid{max-width:260px;max-height:260px}
+.chatfile{display:flex;align-items:center;gap:10px;padding:6px 2px;min-width:180px;cursor:pointer}
+.chatfile .fic{font-size:26px}
+.chatfile .fname{font-size:14px;word-break:break-all}
+.chatfile .fsize{font-size:11px;opacity:.7}
+.chatimg{max-width:220px;max-height:200px;min-width:96px;width:auto;height:auto;object-fit:cover;border-radius:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .bubble .stamp{font-size:10.5px;opacity:.55;margin-top:4px;text-align:left}
 #sendbar{display:flex;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));align-items:flex-end;
   background:linear-gradient(rgba(8,10,16,var(--veil)),rgba(8,10,16,var(--veil))),linear-gradient(180deg,rgba(var(--glass-rgb),var(--glass-3)),rgba(var(--glass-rgb),var(--glass-1)));
@@ -1044,6 +1053,17 @@ async function loadAllInner(){
   sendReceipts(); flushQueue();
   loadUnreadCounts();
 }
+
+function msgPreview(m){
+  if (!m) return "";
+  if (m.body) return m.body;
+  if (m.audio_url) return "🎤 رسالة صوتية";
+  if (m.video_url) return "🎬 فيديو";
+  if (m.file_url) return "📎 " + (m.file_name || "ملف");
+  if (m.image_url) return "📷 صورة";
+  if (m.sticker) return "ملصق";
+  return "رسالة";
+}
 function convTitle(c){
   if (c.kind === "group") return c.title || "جروب";
   const other = (c.conversation_members || []).map(x => x.user_id).find(u => u !== me.id);
@@ -1142,12 +1162,14 @@ async function refreshFeed(){
 $("#filePick").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
+  if (fileTarget === "chatvideo") { await sendVideoFile(f); return; }
+  if (fileTarget === "chatfile") { await sendDocFile(f); return; }
   const blob = await compress(f);
   if (fileTarget === "post") {
     pendingPost = blob;
     const url = URL.createObjectURL(blob);
     $("#postPreview").innerHTML = `<img src="${url}" style="width:100%;border-radius:16px;margin-top:8px">`;
-  } else if (fileTarget === "chat") {
+  } else if (fileTarget === "chat" || fileTarget === "chatcam") {
     const url = await uploadImage(blob);
     if (url) await sendMessage(null, url);
   } else if (fileTarget === "sticker") {
@@ -1188,6 +1210,39 @@ async function uploadImage(blob){
   const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" });
   if (error) { toast("فشل رفع الصورة"); return null; }
   return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+}
+
+async function uploadRaw(file, folder){
+  if (file.size > 48 * 1024 * 1024) { toast("الملف أكبر من ٤٨ ميجا"); return null; }
+  var safe = (file.name || "file").replace(/[^A-Za-z0-9._-]/g, "_").slice(-60);
+  var path = folder + "/" + me.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2) + "-" + safe;
+  var up = await sb.storage.from("photos").upload(path, file, { contentType: file.type || "application/octet-stream" });
+  if (up.error) { toast("الملف ما اترفعش، جرب تاني"); return null; }
+  return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+}
+async function sendVideoFile(f){
+  toast("بيرفع الفيديو...");
+  var url = await uploadRaw(f, "video");
+  if (!url) return;
+  var conv = currentConv.id;
+  var rid = replyTo ? replyTo.id : null;
+  replyTo = null; renderReplyBar();
+  var ins = await sb.from("messages").insert({ conversation_id: conv, sender_id: me.id, body: null, video_url: url, reply_to: rid });
+  if (ins.error) { toast("الفيديو مبعتش، جرب تاني"); return; }
+  if (currentConv && currentConv.id === conv) await renderThread();
+  await refreshConvs();
+}
+async function sendDocFile(f){
+  toast("بيرفع الملف...");
+  var url = await uploadRaw(f, "files");
+  if (!url) return;
+  var conv = currentConv.id;
+  var rid = replyTo ? replyTo.id : null;
+  replyTo = null; renderReplyBar();
+  var ins = await sb.from("messages").insert({ conversation_id: conv, sender_id: me.id, body: null, file_url: url, file_name: f.name || "ملف", file_size: f.size || null, reply_to: rid });
+  if (ins.error) { toast("الملف مبعتش، جرب تاني"); return; }
+  if (currentConv && currentConv.id === conv) await renderThread();
+  await refreshConvs();
 }
 
 /* ---------- v1.6 stickers (self-made SVG pack) ---------- */
@@ -1432,6 +1487,7 @@ function renderChats(){
   $("#btnFindFriend").onclick = openFriendSheet;
 
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
+  if (archivedOnly && !archivedList.length) archivedOnly = false;
   if (archivedList.length) {
     const ar = el("div", "archrow");
     ar.innerHTML = `<span style="font-size:16px">🗄️</span><b style="flex:1">${L("المؤرشفة", "Archived")}</b><span class="small">${archivedList.length}</span>`;
@@ -1465,7 +1521,7 @@ function renderChats(){
     const rp = PREFS[c.id] || {};
     if (rp.pinned_at) node.classList.add("pinned");
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : (m.forwarded ? "📨 رسالة محوّلة" : "📷 صورة"))) : "ابدأ الكلام")}</span></div>
+      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m) + (m.forwarded && m.body ? "" : (m.forwarded ? " 📨" : ""))) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     attachLongPress(node, () => openRowMenu(c));
@@ -1526,7 +1582,7 @@ function renderGroups(){
     var members = (c.conversation_members || []).length;
     node.innerHTML = '<div class="avatar">' + av + '</div>'
       + '<div class="t"><b>' + esc(c.title || "جروب") + '</b><span>' + members + ' أعضاء · '
-      + (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة")) : "ابدأ الكلام") + '</span></div>'
+      + (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m)) : "ابدأ الكلام") + '</span></div>'
       + '<div class="meta"><span class="time">' + (m ? timeAgo(m.created_at) : "") + '</span>' + (un ? '<span class="badge">' + (un > 99 ? "99+" : un) + '</span>' : '') + '</div>';
     node.onclick = function(){ openConv(c); };
     box.appendChild(node);
@@ -1696,6 +1752,19 @@ function audioHTML(m){
     + '<span class="vbar"><span class="vfill"></span></span>'
     + '<span class="vtime">' + fmtRec(ms/1000) + '</span></div>';
 }
+function fileHTML(m){
+  var sz = m.file_size ? (" · " + fmtSize(m.file_size)) : "";
+  return '<div class="chatfile" data-url="' + esc(m.file_url) + '">'
+    + '<span class="fic">📄</span><span><div class="fname">' + esc(m.file_name || "ملف") + '</div>'
+    + '<div class="fsize">' + (m.file_size ? fmtSize(m.file_size) : "ملف") + '</div></span></div>';
+}
+function fmtSize(n){
+  n = Number(n) || 0;
+  if (n < 1024) return n + " بايت";
+  if (n < 1048576) return (n/1024).toFixed(1) + " ك.ب";
+  if (n < 1073741824) return (n/1048576).toFixed(1) + " م.ب";
+  return (n/1073741824).toFixed(2) + " ج.ب";
+}
 var VOICE_PLAYER = null;
 function stopVoicePlayback(){
   if (!VOICE_PLAYER) return;
@@ -1741,6 +1810,11 @@ function openPhotoViewer(url){
   document.body.appendChild(w);
   w.onclick = function(){ w.remove(); };
 }
+function openExt(url){
+  if (!url) return;
+  try { if (window.AndroidApp && window.AndroidApp.open) { window.AndroidApp.open(url); return; } } catch(e){}
+  window.open(url, "_blank");
+}
 function bubbleFor(m, byId){
   const mine = m.sender_id === me.id;
   const b = el("div", "bubble" + (mine ? " mine" : ""));
@@ -1749,7 +1823,7 @@ function bubbleFor(m, byId){
   let quote = "";
   if (m.reply_to && byId[m.reply_to]) {
     const qm = byId[m.reply_to];
-    const qt = qm.deleted_at ? "رسالة اتمسحت" : (qm.body || (qm.audio_url ? "🎤 رسالة صوتية" : "📷 صورة"));
+    const qt = qm.deleted_at ? "رسالة اتمسحت" : msgPreview(qm);
     quote = `<div class="quote jump" data-jump="${esc(qm.id)}"><b>${esc(profOf(qm.sender_id).nickname)}</b><span>${esc(qt).slice(0, 90)}</span></div>`;
   }
   const isSticker = !m.deleted_at && !!m.sticker;
@@ -1758,14 +1832,28 @@ function bubbleFor(m, byId){
   if (!m.deleted_at && !isSticker && m.body && isEmojiOnly(m.body)) { b.classList.add("eo-b"); bodyTxt = '<span class="eo">' + bodyTxt + '</span>'; }
   const img = (!m.deleted_at && m.image_url) ? `<img class="chatimg" src="${esc(m.image_url)}">` : "";
   const aud = (!m.deleted_at && m.audio_url) ? audioHTML(m) : "";
+  const vid = (!m.deleted_at && m.video_url) ? `<div class="vidwrap"><video class="chatvid" src="${esc(m.video_url)}" playsinline preload="metadata"></video><button class="vidplay" type="button" aria-label="تشغيل">▶</button></div>` : "";
+  const fil = (!m.deleted_at && m.file_url) ? fileHTML(m) : "";
   const edited = (!m.deleted_at && m.edited_at) ? ' <span class="edited">معدلة</span>' : "";
   const fwd = (!m.deleted_at && m.forwarded) ? '<span class="fwdchip">↗ محوّلة</span>' : "";
-  b.innerHTML = who + fwd + quote + bodyTxt + img + aud +
+  b.innerHTML = who + fwd + quote + bodyTxt + img + aud + vid + fil +
     `<div class="stamp">${new Date(m.created_at).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}${edited}${mine ? tickFor(m) : ""}</div>` +
     reactionsHTML(m.id);
   wireVoice(b);
+  b.querySelectorAll(".vidplay").forEach(function(pb){
+    pb.onclick = function(ev){
+      ev.stopPropagation();
+      var w = pb.parentElement, v = w.querySelector("video");
+      w.classList.add("playing");
+      v.controls = true;
+      v.play().catch(function(){});
+    };
+  });
   b.querySelectorAll("img.chatimg").forEach(function(im){
     im.onclick = function(ev){ ev.stopPropagation(); openPhotoViewer(im.src); };
+  });
+  b.querySelectorAll(".chatfile").forEach(function(fx){
+    fx.onclick = function(ev){ ev.stopPropagation(); openExt(fx.dataset.url); };
   });
   var qEl = b.querySelector(".quote.jump");
   if (qEl) qEl.onclick = function(ev){ ev.stopPropagation(); jumpToMsg(qEl.dataset.jump); };
@@ -2169,7 +2257,7 @@ async function renderThread(){
   queueFor(currentConv.id).forEach(q => mbox.appendChild(bubbleFor(Object.assign({}, q, { _queued: true }), byId)));
   renderReplyBar();
   applyWallpaper();
-  $("#btnChatPhoto").onclick = () => { fileTarget = "chat"; $("#filePick").click(); };
+  $("#btnChatPhoto").onclick = openAttachSheet;
   $("#btnSticker").onclick = openStickerPicker;
   $("#btnEmoji").onclick = () => openEmojiPanel("chat");
   $("#btnSend").onclick = () => { sendMessage($("#chatInput").value.trim(), null); syncComposer(); };
@@ -2188,6 +2276,39 @@ async function renderThread(){
   }
 }
 function closeStickerPicker(){ const e = document.getElementById("stickerPick"); if (e) e.remove(); }
+
+function openAttachSheet(){
+  closeAttachSheet();
+  var ov = el("div", "msgmenu"); ov.id = "attachSheet";
+  ov.innerHTML = '<div class="mm-card"><div class="mm-actions">'
+    + '<button data-k="chat">🖼️ صورة من المعرض</button>'
+    + '<button data-k="chatcam">📸 صورة من الكاميرا</button>'
+    + '<button data-k="chatvideo">🎬 فيديو</button>'
+    + '<button data-k="chatfile">📎 ملف (أي نوع)</button>'
+    + '</div></div>';
+  document.body.appendChild(ov);
+  requestAnimationFrame(function(){ ov.classList.add("show"); });
+  var card = ov.firstChild;
+  card.style.position = "fixed";
+  card.style.bottom = "86px";
+  card.style.insetInlineStart = "14px";
+  card.style.zIndex = "800";
+  card.querySelectorAll("[data-k]").forEach(function(b){
+    b.onclick = function(){ var k = b.dataset.k; closeAttachSheet(); pickFor(k); };
+  });
+  setTimeout(function(){ ov.addEventListener("click", function(e){ if (e.target === ov) closeAttachSheet(); }); }, 30);
+}
+function closeAttachSheet(){ var w = document.getElementById("attachSheet"); if (w) w.remove(); }
+function pickFor(k){
+  fileTarget = k;
+  var inp = $("#filePick");
+  inp.removeAttribute("capture");
+  if (k === "chat") inp.accept = "image/*";
+  else if (k === "chatcam") { inp.accept = "image/*"; try { inp.setAttribute("capture", "environment"); } catch(e){} }
+  else if (k === "chatvideo") inp.accept = "video/*";
+  else inp.accept = "*/*";
+  inp.click();
+}
 
 /* ===== WhatsApp-style emoji keyboard ===== */
 const EMOJI = {
@@ -2276,7 +2397,7 @@ function renderReplyBar(){
   const bar = $("#replybar"); if (!bar) return;
   if (!replyTo) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
   bar.classList.remove("hidden");
-  bar.innerHTML = `<div class="rb-t"><b>رد على ${esc(profOf(replyTo.sender_id).nickname)}</b><span>${esc(replyTo.body || "📷 صورة").slice(0,60)}</span></div><button id="btnCancelReply">✕</button>`;
+  bar.innerHTML = `<div class="rb-t"><b>رد على ${esc(profOf(replyTo.sender_id).nickname)}</b><span>${esc(msgPreview(replyTo)).slice(0,60)}</span></div><button id="btnCancelReply">✕</button>`;
   $("#btnCancelReply").onclick = () => { replyTo = null; renderReplyBar(); };
 }
 function closeMsgMenu(instant){
@@ -2401,7 +2522,7 @@ function openForwardSheet(m){
 }
 async function doForward(m, cid){
   var row = { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
-    sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null, forwarded: true };
+    sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null, video_url: m.video_url || null, file_url: m.file_url || null, file_name: m.file_name || null, file_size: m.file_size || null, forwarded: true };
   var r = await sb.from("messages").insert(row);
   if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
   toast(L("اتحوّلت", "Forwarded"));
@@ -3258,13 +3379,13 @@ async function openStars(){
   if (!STARS) await loadStars();
   var list = w.querySelector("#stList");
   if (!STARS.length) { list.innerHTML = '<div class="small" style="opacity:.6;padding:10px">مفيش رسايل محفوظة. اضغط مطوّل على أي رسالة واختار حفظ.</div>'; return; }
-  var r = await sb.from("messages").select("id,conversation_id,sender_id,body,created_at,deleted_at,audio_url,image_url").in("id", STARS).order("created_at", { ascending: false }).limit(100);
+  var r = await sb.from("messages").select("id,conversation_id,sender_id,body,created_at,deleted_at,audio_url,image_url,video_url,file_url,file_name").in("id", STARS).order("created_at", { ascending: false }).limit(100);
   var rows = r.data || [];
   if (!rows.length) { list.innerHTML = '<div class="small" style="opacity:.6;padding:10px">مفيش رسايل محفوظة.</div>'; return; }
   var byId = {}; (convs || []).forEach(function(c){ byId[c.id] = c; });
   list.innerHTML = rows.map(function(m, i){
     var c = byId[m.conversation_id] || {};
-    var txt = m.deleted_at ? "رسالة اتمسحت" : (m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة"));
+    var txt = m.deleted_at ? "رسالة اتمسحت" : msgPreview(m);
     return '<div class="row" data-i="' + i + '" style="flex-direction:column;align-items:flex-start;gap:3px;padding:10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
       + '<b style="font-size:12px;color:#92eeff">' + esc(convTitle(c) || "") + '</b>'
       + '<span style="font-size:14px">' + esc(txt).slice(0, 120) + '</span>'
@@ -3456,27 +3577,14 @@ function nativeSession(){
 function nativeStart(){
   try { if (window.AndroidApp && window.AndroidApp.startService) window.AndroidApp.startService(); } catch(e){}
 }
-function pushReason(){
-  var e = String(PUSHSTATE.err || "");
-  if (!e) return "بيوصل توكن الجهاز للسيرفر عشان الإشعارات";
-  if (e.indexOf("no-bridge") > -1) return "الجزء الأندرويدي مش موصول: no-bridge";
-  if (e.indexOf("play-services") > -1) return "خدمات جوجل: " + e;
-  if (e.indexOf("no-token-yet") > -1) return "لسه مفيش توكن من فايربيز: no-token-yet";
-  return "السبب: " + e;
-}
 function registerPushToken(force){
   try {
     if (!window.AndroidPush || !window.AndroidPush.token) { PUSHSTATE.err = "no-bridge"; return; }
-    if (force && window.AndroidPush.request) { try { window.AndroidPush.request(); } catch(e){} }
     var t = window.AndroidPush.token();
     if (t && me) { window.alaelaToken(t); return; }
-    var why = "";
-    try { if (window.AndroidPush.error) why = window.AndroidPush.error() || ""; } catch(e){}
-    if (!why) { try { if (window.AndroidPush.gms) why = window.AndroidPush.gms() || ""; } catch(e){} }
     window._tokTries = force ? 1 : ((window._tokTries || 0) + 1);
-    PUSHSTATE.err = why || "no-token-yet";
+    PUSHSTATE.err = "no-token-yet";
     if (window._tokTries < 60) setTimeout(function(){ registerPushToken(); }, 6000);
-    try { var mv0 = document.getElementById("meView"); if (mv0 && !mv0.classList.contains("hidden")) renderMe(); } catch(e){}
   } catch(e) { PUSHSTATE.err = String((e && e.message) || e); }
 }
 function handleDeepLink(){
@@ -3872,7 +3980,7 @@ function renderMe(){
     <div class="small" style="margin-top:6px">كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.</div>`
     + (perms ? "" : `<div class="small" style="margin-top:10px;color:#ffb27a">الأزرار دي بتشتغل جوه تطبيق Sahret El3eila على الأندرويد. على المتصفح هتظهر بس من غير تحكم.</div>`)
     + rowHTML("الإشعارات", "عشان توصلك الرسايل والمكالمات", perms ? pill(perms.notif, "مفعّلة", "مقفولة") : "", "stNotif", "فتح")
-    + rowHTML("تسجيل الجهاز", esc(pushReason()), (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
+    + rowHTML("تسجيل الجهاز", "بيوصل توكن الجهاز للسيرفر عشان الإشعارات", (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
     + rowHTML("المايك", "للمكالمات والرسايل الصوتية", perms ? pill(perms.mic, "مسموح", "مرفوض") : "", "stMic", perms && perms.mic ? "إعدادات" : "سماح")
     + rowHTML("الكاميرا", "لمكالمات الفيديو", perms ? pill(perms.cam, "مسموح", "مرفوض") : "", "stCam", perms && perms.cam ? "إعدادات" : "سماح")
     + rowHTML("التشغيل في الخلفية", "عشان يوصلك جديد وانت بره التطبيق", perms ? pill(perms.battery, "مسموح", "مقيّد") : "", "stBattery", "فتح")
@@ -3890,7 +3998,7 @@ function renderMe(){
   if (stPushReg) stPushReg.onclick = () => {
     window._tokTries = 0;
     registerPushToken(true);
-    toast(pushReason());
+    toast(PUSHSTATE.err ? ("التسجيل: " + PUSHSTATE.err) : "بيجرب يسجل الجهاز");
     setTimeout(function(){ try { renderMe(); } catch(e){} }, 2500);
   };
   const stMic = st.querySelector("#stMic");
@@ -4941,7 +5049,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z32";
+var APP_BUILD = "20261205z42";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
