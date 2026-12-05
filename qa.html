@@ -2273,6 +2273,7 @@ function openAttachSheet(){
     + '<button data-k="chatfile">📎 ملف (أي نوع)</button>'
     + '</div></div>';
   document.body.appendChild(ov);
+  requestAnimationFrame(function(){ ov.classList.add("show"); });
   var card = ov.firstChild;
   card.style.position = "fixed";
   card.style.bottom = "86px";
