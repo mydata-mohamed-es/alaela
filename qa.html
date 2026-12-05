@@ -4149,10 +4149,12 @@ function renderCall(){
   $("#btnHangup").classList.toggle("hidden", incoming);
   $("#btnMin").classList.toggle("hidden", incoming || !call.startedAt);
   $("#btnMute").classList.toggle("hidden", incoming);
-  $("#btnCam").classList.toggle("hidden", incoming || !video);
+  $("#btnCam").classList.toggle("hidden", incoming || !call.startedAt);
+  $("#btnCam").title = video ? "الكاميرا" : "تحويل لفيديو";
+  if (!video) $("#btnCam").classList.remove("on");
   $("#btnFlip").classList.toggle("hidden", incoming || !video);
   var upB = $("#btnUp");
-  if (upB) { upB.classList.toggle("hidden", incoming || !call.startedAt); upB.classList.toggle("on", video); upB.title = video ? "رجوع لمكالمة صوتية" : "تحويل لفيديو"; }
+  if (upB) { upB.classList.toggle("hidden", incoming || !call.startedAt || !video); upB.classList.remove("on"); upB.title = "رجوع لمكالمة صوتية"; }
   $("#btnSpeaker").classList.toggle("hidden", incoming);
   $("#btnSpeaker").classList.toggle("on", !!call.speaker);
   $("#localVideo").classList.toggle("hidden", incoming || !video);
@@ -4575,7 +4577,7 @@ $("#btnAccept").onclick = function(){ acceptCall(); };
 $("#btnDecline").onclick = function(){ endCall("declined"); };
 $("#btnHangup").onclick = function(){ endCall("ended"); };
 $("#btnMute").onclick = function(){ toggleMute(); };
-$("#btnCam").onclick = function(){ toggleCam(); };
+$("#btnCam").onclick = function(){ if (call && call.kind === "video") toggleCam(); else setCallVideo(true); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 $("#btnUp").onclick = function(){ setCallVideo(!(call && call.kind === "video")); };
 $("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
