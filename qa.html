@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z51">
+<meta name="app-build" content="20261205z52">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1380,7 +1380,7 @@ function unreadCount(c){
   if (!c || !c.id) return 0;
   if (UNREAD && typeof UNREAD[c.id] === "number") return UNREAD[c.id];
   const mark = readMark(c.id);
-  return (window._msgs || []).filter(m => m.conversation_id === c.id && m.sender_id !== me.id && m.created_at > mark).length;
+  return (window._msgs || []).filter(m => m.conversation_id === c.id && m.sender_id !== me.id && m.created_at > mark && !isExpiredMsg(m)).length;
 }
 function totalUnread(){ try { return (convs || []).reduce((n, c) => n + unreadCount(c), 0); } catch(e){ return 0; } }
 function updateNavUnread(){
@@ -3005,7 +3005,11 @@ function dmStoragePath(url){
 async function dmTryRemoveFiles(urls){
   var paths = (urls || []).map(dmStoragePath).filter(Boolean);
   if (!paths.length) return;
-  try { await sb.storage.from("photos").remove(paths); } catch(e){}
+  try {
+    var rr = await sb.storage.from("photos").remove(paths);
+    if (rr && rr.error) console.warn("[disappear] file removal refused:", rr.error.message || rr.error);
+    else if (!rr || !rr.data || rr.data.length < paths.length) console.warn("[disappear] file removal partial:", (rr && rr.data ? rr.data.length : 0) + "/" + paths.length);
+  } catch(e){ console.warn("[disappear] file removal failed:", e && e.message ? e.message : e); }
 }
 var __purging = false;
 async function purgeExpired(){
@@ -3017,6 +3021,7 @@ async function purgeExpired(){
     if (Array.isArray(arr)) arr.forEach(function(it){ dmTryRemoveFiles(it && it.u); });
   } catch(e){}
   __purging = false;
+  try { loadUnreadCounts(); } catch(e){}
 }
 function dmBannerHTML(c){
   var s = c && c.disappear_secs;
@@ -5411,7 +5416,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z51";
+var APP_BUILD = "20261205z52";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
