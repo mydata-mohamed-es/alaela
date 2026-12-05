@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z18">
+<meta name="app-build" content="20261205z19">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2609,29 +2609,6 @@ async function openStars(){
     if (moved || f.dataset.dragged) { e.stopPropagation(); e.preventDefault(); moved = false; }
   }, true);
 })();
-window.alaelaBack = function(){
-  try {
-    var byId = function(id){ return document.getElementById(id); };
-    if (byId("searchWrap")) { closeSearch(); return true; }
-    if (byId("fwdSheet")) { byId("fwdSheet").remove(); return true; }
-    if (byId("rowMenu")) { closeRowMenu(); return true; }
-    if (byId("msgMenu")) { closeMsgMenu(); return true; }
-    if (byId("grpInfo")) { closeGroupInfo(); return true; }
-    if (byId("callLog")) { closeCallLog(); return true; }
-    if (byId("starsWrap")) { closeStars(); return true; }
-    if (byId("emojiPanel")) { closeEmojiPanel(); return true; }
-    if (byId("pvWrap")) { byId("pvWrap").remove(); return true; }
-    var cs = byId("callScreen");
-    if (typeof call !== "undefined" && call && cs && !cs.classList.contains("hidden")) { minimizeCall(); return true; }
-    if (!$("#threadView").classList.contains("hidden")) {
-      if (REC && REC.mr) stopRec(true);
-      currentConv = null;
-      showView("chats");
-      return true;
-    }
-    return false;
-  } catch(e) { return false; }
-};
 
 async function sendMessage(text, imageUrl, sticker){
   if (!currentConv) return;
@@ -3850,12 +3827,21 @@ window.alaelaToken = async function(t){
 };
 window.alaelaBack = function(){
   try {
-    if (document.getElementById("msgMenu")) { closeMsgMenu(); return true; }
-    if (document.getElementById("stickerPick")) { closeStickerPicker(); return true; }
+    var g = function(id){ return document.getElementById(id); };
+    if (g("searchWrap")) { closeSearch(); return true; }
+    if (g("fwdSheet")) { g("fwdSheet").remove(); return true; }
+    if (g("rowMenu")) { closeRowMenu(); return true; }
+    if (g("msgMenu")) { closeMsgMenu(); return true; }
+    if (g("grpInfo")) { closeGroupInfo(); return true; }
+    if (g("callLog")) { closeCallLog(); return true; }
+    if (g("starsWrap")) { closeStars(); return true; }
+    if (g("stickerPick")) { closeStickerPicker(); return true; }
+    if (g("emojiPanel")) { closeEmojiPanel(); return true; }
+    if (g("pvWrap")) { g("pvWrap").remove(); return true; }
     if (replyTo) { replyTo = null; renderReplyBar(); return true; }
-    var cs = document.getElementById("callScreen");
-    if (cs && !cs.classList.contains("hidden") && typeof endCall === "function") { endCall(); return true; }
-    if (!$("#threadView").classList.contains("hidden")) { currentConv = null; showView("chats"); $("#bottomnav").classList.remove("hidden"); return true; }
+    var cs = g("callScreen");
+    if (typeof call !== "undefined" && call && cs && !cs.classList.contains("hidden")) { minimizeCall(); return true; }
+    if (!$("#threadView").classList.contains("hidden")) { if (REC && REC.mr) stopRec(true); currentConv = null; showView("chats"); $("#bottomnav").classList.remove("hidden"); return true; }
     if (!$("#mainScreen").classList.contains("hidden") && $("#chatsView").classList.contains("hidden")) { showView("chats"); return true; }
     return false;
   } catch(e){ return false; }
