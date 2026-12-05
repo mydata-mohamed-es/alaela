@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z43">
+<meta name="app-build" content="20261205z45">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1293,10 +1293,26 @@ const SVG_ONE = '<svg class="tick" viewBox="0 0 16 12" fill="none" stroke="curre
 const SVG_TWO = '<svg class="tick" viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6.4 4.4 9.8 12.2 2"/><path d="M7.4 6.6 10.6 9.8 18.6 2"/></svg>';
 const SVG_TWO_READ = '<svg class="tick read" viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6.4 4.4 9.8 12.2 2"/><path d="M7.4 6.6 10.6 9.8 18.6 2"/></svg>';
 
+window.READS = window.READS || {};
+function groupReadCount(m){ var s = window.READS[m.id]; return s ? s.size : 0; }
 function tickFor(m){
   if (m && m._queued) return SVG_CLOCK;
   if (!m || !m.delivered_at) return SVG_ONE;
+  if (currentConv && currentConv.kind === "group") {
+    var others = groupMemberIds(currentConv).filter(function(u){ return u !== me.id; });
+    var got = window.READS[m.id];
+    var all = others.length > 0 && got && others.every(function(u){ return got.has(u); });
+    return all ? SVG_TWO_READ : SVG_TWO;
+  }
   return m.read_at ? SVG_TWO_READ : SVG_TWO;
+}
+async function loadGroupReads(msgs){
+  if (!currentConv || currentConv.kind !== "group") return;
+  var ids = msgs.filter(function(m){ return m.sender_id === me.id; }).map(function(m){ return m.id; });
+  if (!ids.length) return;
+  var r = await sb.from("msg_reads").select("message_id,user_id").in("message_id", ids.slice(-300));
+  if (r.error || !r.data) return;
+  r.data.forEach(function(x){ (window.READS[x.message_id] = window.READS[x.message_id] || new Set()).add(x.user_id); });
 }
 
 /* tell the server this device received these messages */
@@ -1310,6 +1326,7 @@ async function markReadServer(cid){
   const ids = (window._msgs || []).filter(m => m.conversation_id === cid && m.sender_id !== me.id && !m.read_at).map(m => m.id);
   if (!ids.length) return;
   await sb.rpc("msg_read", { p_ids: ids });
+  try { await sb.rpc("msg_read_by", { p_ids: ids }); } catch(e){}
 }
 /* send anything that was queued while offline */
 let flushing = false;
@@ -2269,6 +2286,7 @@ async function renderThread(){
   const visible = msgs.filter(m => !hidden.includes(m.id));
   if (!visible.length) mbox.innerHTML = `<div class="empty">مفيش رسايل لسه. ابدأ السلام 🖐</div>`;
   const byId = {}; msgs.forEach(m => { byId[m.id] = m; }); window.MSG_MAP = byId;
+  try { await loadGroupReads(msgs); } catch(e){}
   visible.forEach(m => mbox.appendChild(bubbleFor(m, byId)));
   queueFor(currentConv.id).forEach(q => mbox.appendChild(bubbleFor(Object.assign({}, q, { _queued: true }), byId)));
   renderReplyBar();
@@ -2290,6 +2308,7 @@ async function renderThread(){
   const unread = msgs.filter(m => m.sender_id !== me.id && !m.read_at).map(m => m.id);
   if (unread.length && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible") {
     try { await sb.rpc("msg_read", { p_ids: unread }); } catch(e){}
+    try { await sb.rpc("msg_read_by", { p_ids: unread }); } catch(e){}
   }
 }
 function closeStickerPicker(){ const e = document.getElementById("stickerPick"); if (e) e.remove(); }
@@ -2568,6 +2587,7 @@ async function selDelete(msgs){
   toast(fail ? L("بعض الرسايل محصلتش", "Some messages failed") : (allMine ? L("اتشالت للكل", "Deleted for everyone") : L("اتشالت عندك", "Deleted for you")));
 }
 async function doForwardMany(list, cid){
+  list = list.slice().sort(function(a, b){ return new Date(a.created_at) - new Date(b.created_at); });
   var rows = list.map(function(m){
     return { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
       sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null,
@@ -3501,6 +3521,7 @@ function openWallSheet(){
 }
 function fmtClock(ts){ try { return new Date(ts).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }); } catch(e){ return ""; } }
 function openMsgInfo(m){
+  var isG = !!(currentConv && currentConv.kind === "group" && m.sender_id === me.id);
   var ov = document.createElement("div");
   ov.style.cssText = "position:fixed;inset:0;z-index:570;background:rgba(6,9,14,.72);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end;padding:10px";
   var sh = document.createElement("div");
@@ -3512,12 +3533,28 @@ function openMsgInfo(m){
   sh.innerHTML = '<b style="font-size:15px">معلومات الرسالة</b>'
     + line("اتبعتت", fmtClock(m.created_at), true)
     + line("وصلت", m.delivered_at ? fmtClock(m.delivered_at) : "لسه", !!m.delivered_at)
-    + line("اتقرت", m.read_at ? fmtClock(m.read_at) : "لسه", !!m.read_at)
+    + (isG ? "" : line("اتقرت", m.read_at ? fmtClock(m.read_at) : "لسه", !!m.read_at))
+    + (isG ? '<div id="miGroup" style="margin-top:6px;font-size:13px;opacity:.6">بنجيب مين شاف الرسالة...</div>' : "")
     + (m.edited_at ? line("اتعدلت", fmtClock(m.edited_at), true) : "")
     + '<button class="btn ghost" id="miClose" style="margin-top:8px">قفل</button>';
   ov.appendChild(sh); document.body.appendChild(ov);
   ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
   sh.querySelector("#miClose").onclick = function(){ ov.remove(); };
+  if (isG) {
+    sb.from("msg_reads").select("user_id,read_at").eq("message_id", m.id).then(function(r){
+      var box = sh.querySelector("#miGroup"); if (!box) return;
+      if (r.error) { box.textContent = "مش قادر أجيب مين شاف الرسالة"; return; }
+      var got = {}; (r.data || []).forEach(function(x){ got[x.user_id] = x.read_at; });
+      var others = groupMemberIds(currentConv).filter(function(u){ return u !== me.id; });
+      var seen = others.filter(function(u){ return got[u]; }), not = others.filter(function(u){ return !got[u]; });
+      function nm(u){ return esc((profOf(u) || {}).nickname || "عضو"); }
+      var h = '<div style="opacity:1;font-weight:700;margin-bottom:4px">شافوها (' + seen.length + ')</div>'
+        + (seen.length ? seen.map(function(u){ return line(nm(u), fmtClock(got[u]), true); }).join("") : '<div style="opacity:.55">لسه محدش</div>')
+        + '<div style="opacity:1;font-weight:700;margin:8px 0 4px">لسه ما شافوهاش (' + not.length + ')</div>'
+        + (not.length ? not.map(function(u){ return line(nm(u), "لسه", false); }).join("") : '<div style="opacity:.55">الكل شافها</div>');
+      box.style.opacity = "1"; box.innerHTML = h;
+    });
+  }
 }
 function closeStars(){ var e = document.getElementById("starsWrap"); if (e) e.remove(); }
 async function openStars(){
@@ -4260,6 +4297,7 @@ function subscribe(){
       if (m && m.sender_id !== me.id) {
         const openHere = currentConv && currentConv.id === m.conversation_id && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible";
         try { await sb.rpc(openHere ? "msg_read" : "msg_delivered", { p_ids: [m.id] }); } catch(e){}
+        if (openHere) { try { await sb.rpc("msg_read_by", { p_ids: [m.id] }); } catch(e){} }
       }
       if (m) {
         window._msgs = [m].concat(window._msgs || []);
@@ -5200,7 +5238,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z43";
+var APP_BUILD = "20261205z45";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
