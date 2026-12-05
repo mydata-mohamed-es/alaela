@@ -2205,6 +2205,7 @@ function insertEmojiAtCursor(ch){
   i.value = i.value.slice(0, s) + ch + i.value.slice(e);
   const pos = s + ch.length; try { i.selectionStart = i.selectionEnd = pos; } catch(err){}
   i.focus();
+  syncComposer();
 }
 function pickEmoji(ch){
   pushRecentEmoji(ch);
