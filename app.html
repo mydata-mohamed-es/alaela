@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z6">
+<meta name="app-build" content="20261205z7">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -439,7 +439,9 @@ body{
 .eo,.ep-grid button,.ep-tabs button,.mm-emojis button,.reac{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif;font-variant-emoji:emoji}
 .bubble.eo-b{background:none!important;border:0!important;box-shadow:none!important;padding:2px 0 0!important}
 .bubble.eo-b .eo{font-size:38px;line-height:1.18}
-.bubble.eo-b .stamp{opacity:.5;margin-top:2px}
+.bubble.eo-b .stamp{opacity:.9;margin-top:2px;display:inline-block;background:rgba(0,0,0,.34);border-radius:9px;padding:1px 7px}
+.bubble.eo-b .tick{opacity:1}
+.bubble.eo-b .stamp .tick{width:13px;height:13px}
 #emojiPanel{position:fixed;inset-inline:8px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:70;background:rgba(17,22,31,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(146,238,255,.22);border-radius:20px;box-shadow:0 -12px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;max-height:38vh;padding:4px 4px 2px}
 #emojiPanel .ep-head{display:flex;align-items:center;gap:6px;padding:2px 6px 4px}
 #emojiPanel .ep-title{font-size:12.5px;opacity:.65;flex:1}
@@ -2497,14 +2499,14 @@ function renderMe(){
   const bme = c.querySelector("#btnMoreEmoji");
   if (bme) bme.onclick = () => openEmojiPanel("profile");
   const cur = Object.assign({}, THEME_DEF, myProfile.theme || {});
-  const swRow = (label, key, list) => `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`;
+  const swRow = (label, key, list) => { const c0 = String(cur[key] || "").toLowerCase(); if (c0 && !list.some(x => x.toLowerCase() === c0)) list = [cur[key]].concat(list); return `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`; };
   const th = el("div", "glass card");
   th.innerHTML = `<b>المظهر</b><div class="small" style="margin-top:6px">ألوان الشات والخلفية بتاعتك انت بس، وبتتحفظ مع حسابك.</div>`
-    + swRow("فقاعاتي", "mine", ["#5f8ffb", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6", "#64748b", "#111827"])
-    + swRow("فقاعاتهم", "other", ["#222b38", "#1f2937", "#3b2f4a", "#2a3b2f", "#3a2b2b", "#e5e7eb"])
-    + swRow("الخلفية", "bg", ["#070708", "#0f172a", "#111827", "#1a1a1a", "#0b1a12", "#1e1b4b"])
-    + swRow("اللون الأساسي", "accent", ["#5285fa", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6"])
-    + swRow("لون الزجاج", "glass", ["#5285fa", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#14b8a6", "#94a3b8", "#0b0b0c", "#f8fafc"])
+    + swRow("فقاعاتي", "mine", ["#5f8ffb", "#e11d48", "#16a34a", "#f97316", "#7c3aed", "#0ea5e9", "#eab308", "#111827"])
+    + swRow("فقاعاتهم", "other", ["#222b38", "#e5e7eb", "#fde68a", "#bbf7d0", "#c7d2fe", "#fecdd3"])
+    + swRow("الخلفية", "bg", ["#070708", "#0b1b33", "#1f2937", "#2b1b2e", "#123326", "#3a2a12", "#4c1d24"])
+    + swRow("اللون الأساسي", "accent", ["#5285fa", "#16a34a", "#f97316", "#e11d48", "#7c3aed", "#0ea5e9", "#eab308"])
+    + swRow("لون الزجاج", "glass", ["#5285fa", "#16a34a", "#e11d48", "#7c3aed", "#0ea5e9", "#f59e0b", "#94a3b8", "#0b0b0c", "#f8fafc"])
     + `<div style="margin-top:14px"><label class="f">شفافية الزجاج</label>
         <input id="glassRange" type="range" min="0" max="100" value="${Math.round((1 - (typeof cur.glassA === "number" ? cur.glassA : 0.16) / 0.45) * 100)}" style="width:100%;accent-color:var(--accent)">
         <div class="small" id="glassHint" style="margin-top:6px">${L("كل ما زوّدت، الهيدر وشريط الرسائل والبارات يبقوا شفافين أكتر والخلفية تبان", "Higher = clearer glass, more of your background shows through")}</div></div>`
@@ -2706,6 +2708,18 @@ var call = null, callChan = null, callTick = null;
 function callPeerId(c){ return ((c && c.conversation_members) || []).map(function(x){return x.user_id;}).filter(function(u){return u !== me.id;})[0]; }
 function fmtDur(sec){ var m = Math.floor(sec/60), s2 = sec%60; return m + ":" + (s2 < 10 ? "0" : "") + s2; }
 function callAudio(on){ try { if (window.AndroidCall && window.AndroidCall.audio) window.AndroidCall.audio(!!on); } catch(e){} }
+function applyCallAudio(){
+  if (!call) return;
+  callAudio(true);
+  if (!call.userSetSpeaker) setSpeaker(call.kind === "video");
+  [700, 1800, 3200].forEach(function(ms){
+    setTimeout(function(){
+      if (!call || call.userSetSpeaker || call.ended) return;
+      callAudio(true);
+      setSpeaker(call.kind === "video");
+    }, ms);
+  });
+}
 
 /* ---------- ring sounds (generated, no files) ---------- */
 var RING = { ctx: null, timer: null, vib: null, mode: null };
@@ -2824,6 +2838,7 @@ async function openMedia(){
       $("#localVideo").srcObject = st;
       $("#localVideo").classList.toggle("mirror", call.facing !== "environment");
     }
+    applyCallAudio();
     return true;
   } catch (e) {
     toast(call && call.kind === "video" ? "محتاج إذن الكاميرا والمايك" : "محتاج إذن المايك");
@@ -2857,7 +2872,7 @@ function onCallConnected(){
   nativeCalling(true, call.kind === "video");
   clearTimeout(call.ringTimer);
   call.statusText = "";
-  callAudio(true);
+  applyCallAudio();
   renderCall();
   clearInterval(callTick);
   callTick = setInterval(function(){
@@ -2951,7 +2966,7 @@ function setSpeaker(on){
   var b = document.getElementById("btnSpeaker");
   if (b) b.classList.toggle("on", !!on);
 }
-function toggleSpeaker(){ if (call) setSpeaker(!call.speaker); }
+function toggleSpeaker(){ if (call) { call.userSetSpeaker = true; setSpeaker(!call.speaker); } }
 function camTrackId(t){
   try {
     var st = (t.getSettings && t.getSettings()) || {};
