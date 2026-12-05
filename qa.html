@@ -4159,7 +4159,8 @@ function renderCall(){
   $("#btnSpeaker").classList.toggle("on", !!call.speaker);
   $("#localVideo").classList.toggle("hidden", incoming || !video);
   $("#remoteVideo").classList.toggle("hidden", !(video && call.remoteOn));
-  $("#callScreen").classList.toggle("video", !!(video && call.remoteOn));
+  var selfVid = !!(call.local && call.local.getVideoTracks().length);
+  $("#callScreen").classList.toggle("video", !!(video && (call.remoteOn || selfVid)));
   $("#callStatus").textContent = call.statusText || (incoming ? (video ? "مكالمة فيديو واردة" : "مكالمة صوتية واردة") : "بيجرس...");
 }
 function setCallStatus(t){ if (call) { call.statusText = t; $("#callStatus").textContent = t; } }
@@ -4577,7 +4578,7 @@ $("#btnAccept").onclick = function(){ acceptCall(); };
 $("#btnDecline").onclick = function(){ endCall("declined"); };
 $("#btnHangup").onclick = function(){ endCall("ended"); };
 $("#btnMute").onclick = function(){ toggleMute(); };
-$("#btnCam").onclick = function(){ if (call && call.kind === "video") toggleCam(); else setCallVideo(true); };
+$("#btnCam").onclick = function(){ if (call && call.local && call.local.getVideoTracks().length) toggleCam(); else setCallVideo(true); };
 $("#btnFlip").onclick = function(){ flipCam(); };
 $("#btnUp").onclick = function(){ setCallVideo(!(call && call.kind === "video")); };
 $("#btnSpeaker").onclick = function(){ toggleSpeaker(); };
