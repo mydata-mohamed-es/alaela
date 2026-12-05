@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z14">
+<meta name="app-build" content="20261205z15">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -961,7 +961,7 @@ async function doLogout(){ await sb.auth.signOut(); location.reload(); }
 async function loadAll(){
   const [p, c, m, f] = await Promise.all([
     sb.from("profiles").select("*").order("created_at"),
-    sb.from("conversations").select("id,kind,title,created_at,conversation_members(user_id)"),
+    sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)"),
     sb.from("messages").select("*").order("created_at", { ascending:false }).limit(300),
     sb.from("posts").select("*").order("created_at", { ascending:false }).limit(60)
   ]);
@@ -1482,7 +1482,9 @@ async function openConv(c){
   showView("thread");
   $("#bottomnav").classList.add("hidden");
   markRead(c.id);
-  $("#topTitle").innerHTML = esc(convTitle(c)) + (c.kind === "group" ? "" : '<div class="small" id="peerStatus" style="font-weight:400;margin-top:2px">' + (presenceText(callPeerId(c)) || "&nbsp;") + '</div>');
+  $("#topTitle").innerHTML = esc(convTitle(c)) + (c.kind === "group" ? '<div class="small" style="font-weight:400;margin-top:2px;opacity:.65">اضغط لمعلومات الجروب</div>' : '<div class="small" id="peerStatus" style="font-weight:400;margin-top:2px">' + (presenceText(callPeerId(c)) || "&nbsp;") + '</div>');
+  $("#topTitle").style.cursor = c.kind === "group" ? "pointer" : "default";
+  $("#topTitle").onclick = c.kind === "group" ? openGroupInfo : null;
   await renderThread();
   await markReadServer(c.id);
 }
@@ -2252,6 +2254,155 @@ function openSearchScreen(opts){
   inp.onkeydown = function(e){ if (e.key === "Enter") { clearTimeout(timer); run(); } };
   setTimeout(function(){ try { inp.focus(); } catch(e){} }, 90);
 }
+/* ===== batch2: group info, members, admin, leave ===== */
+function isGroupOwner(c){ return !!(c && c.kind === "group" && c.owner && me && c.owner === me.id); }
+function closeGroupInfo(){ var e = document.getElementById("grpInfo"); if (e) e.remove(); }
+function groupMemberIds(c){ return ((c && c.conversation_members) || []).map(function(x){ return x.user_id; }); }
+function openGroupInfo(){
+  var c = currentConv;
+  if (!c || c.kind !== "group") return;
+  closeGroupInfo();
+  var owner = isGroupOwner(c);
+  var canAdd = owner || c.add_policy === "all";
+  var w = document.createElement("div"); w.id = "grpInfo";
+  w.style.cssText = "position:fixed;inset:0;z-index:560;background:rgba(8,10,16,.97);backdrop-filter:blur(18px);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))";
+  var photo = c.photo_url ? '<img src="' + esc(c.photo_url) + '" alt="">' : "👥";
+  var inputStyle = "width:100%;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:inherit;font-family:inherit;font-size:15px";
+  w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
+    + '<button class="btn ghost small" id="giClose">رجوع</button>'
+    + '<b style="font-size:16px">معلومات الجروب</b><span style="width:56px"></span></div>'
+    + '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0 6px">'
+    + '<div class="avatar" id="giPhoto" style="width:88px;height:88px;font-size:38px">' + photo + '</div>'
+    + (owner ? '<button class="btn ghost small" id="giPhotoBtn">تغيير الصورة</button>' : '')
+    + '</div>'
+    + '<div class="field"><label class="f">اسم الجروب</label>'
+    + (owner ? '<input id="giName" value="' + esc(c.title || "") + '" style="' + inputStyle + '">' : '<div class="glass card" style="padding:10px 12px;margin:0">' + esc(c.title || "") + '</div>')
+    + '</div>'
+    + '<div style="margin-top:12px"><label class="f">الوصف</label>'
+    + (owner ? '<textarea id="giAbout" rows="3" style="' + inputStyle + '">' + esc(c.about || "") + '</textarea>' : '<div class="small" style="opacity:.8;margin-top:4px">' + esc(c.about || "مفيش وصف") + '</div>')
+    + '</div>'
+    + (owner ? '<div style="margin-top:12px"><label class="f">مين يقدر يضيف ناس</label><div class="row" style="gap:8px;margin-top:8px"><button class="btn small" id="giAll">كل الأعضاء</button><button class="btn ghost small" id="giAdmin">أنا بس</button></div></div>' : '')
+    + '<div style="margin-top:16px"><label class="f">الأعضاء</label><div id="giMembers" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div></div>'
+    + (canAdd ? '<button class="btn blue" id="giAdd" style="width:100%;margin-top:14px">إضافة أعضاء</button>' : '')
+    + (owner ? '<button class="btn" id="giSave" style="width:100%;margin-top:10px">حفظ التغييرات</button>' : '')
+    + '<button class="btn ghost" id="giLeave" style="width:100%;margin-top:10px;color:#ff8b8b">مغادرة الجروب</button>'
+    + '<div id="giErr" class="err hidden"></div>';
+  document.body.appendChild(w);
+  var policy = c.add_policy === "admin" ? "admin" : "all";
+  var newPhoto = null;
+  function paintPolicy(){
+    if (!owner) return;
+    w.querySelector("#giAll").classList.toggle("ghost", policy !== "all");
+    w.querySelector("#giAdmin").classList.toggle("ghost", policy !== "admin");
+  }
+  paintPolicy();
+  if (owner) {
+    w.querySelector("#giAll").onclick = function(){ policy = "all"; paintPolicy(); };
+    w.querySelector("#giAdmin").onclick = function(){ policy = "admin"; paintPolicy(); };
+    w.querySelector("#giPhotoBtn").onclick = function(){
+      var inp = document.getElementById("filePick"); if (!inp) return;
+      inp.value = "";
+      inp.onchange = async function(){
+        var f = inp.files && inp.files[0]; if (!f) return;
+        toast("بيرفع الصورة...");
+        var sq = await cropSquare(f, 512);
+        var url = await uploadImage(sq);
+        if (!url) return;
+        newPhoto = url;
+        w.querySelector("#giPhoto").innerHTML = '<img src="' + esc(url) + '" alt="">';
+      };
+      inp.click();
+    };
+  }
+  function paintMembers(){
+    var box = w.querySelector("#giMembers");
+    var ids = groupMemberIds(c);
+    box.innerHTML = ids.map(function(id){
+      var p = profOf(id);
+      var own = c.owner === id;
+      return '<div class="row" style="align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06)">'
+        + '<div class="avatar" style="width:36px;height:36px;font-size:16px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
+        + '<b style="flex:1;font-size:14.5px">' + esc(p.nickname) + (id === me.id ? " (أنت)" : "") + '</b>'
+        + (own ? '<span class="small" style="opacity:.7">أدمن</span>' : "")
+        + ((owner && !own && id !== me.id) ? '<button class="btn ghost small" data-rm="' + esc(id) + '" style="color:#ff8b8b">شيل</button>' : "")
+        + '</div>';
+    }).join("");
+    box.querySelectorAll("[data-rm]").forEach(function(b){
+      b.onclick = async function(){
+        if (!(await uiConfirm("تشيل " + profOf(b.dataset.rm).nickname + " من الجروب؟"))) return;
+        var r = await sb.rpc("group_remove_member", { p_conv: c.id, p_user: b.dataset.rm });
+        if (r.error) { toast("مش عارف أشيله"); return; }
+        toast("اتشال من الجروب");
+        await reloadConv();
+      };
+    });
+  }
+  paintMembers();
+  async function reloadConv(){
+    await refreshConvs();
+    var fresh = (convs || []).filter(function(x){ return x.id === c.id; })[0];
+    if (!fresh) { closeGroupInfo(); currentConv = null; showView("chats"); return; }
+    currentConv = fresh; c = fresh;
+    $("#topTitle").innerHTML = esc(convTitle(fresh)) + '<div class="small" style="font-weight:400;margin-top:2px;opacity:.65">اضغط لمعلومات الجروب</div>';
+    closeGroupInfo(); openGroupInfo();
+    renderChats();
+  }
+  w.querySelector("#giClose").onclick = closeGroupInfo;
+  if (owner) {
+    w.querySelector("#giSave").onclick = async function(){
+      var name = (w.querySelector("#giName").value || "").trim();
+      var about = (w.querySelector("#giAbout").value || "").trim();
+      if (name.length < 2) { toast("الاسم قصير"); return; }
+      var r = await sb.rpc("group_update", { p_conv: c.id, p_title: name, p_about: about, p_photo: newPhoto, p_policy: policy });
+      if (r.error) { toast((r.error.message || "").indexOf("owner") >= 0 ? "الأدمن بس اللي يعدّل" : "مش عارف أحفظ"); return; }
+      toast("اتحفظ");
+      await reloadConv();
+    };
+  }
+  if (canAdd) {
+    w.querySelector("#giAdd").onclick = function(){
+      var ids = groupMemberIds(c);
+      var pool = (profiles || []).filter(function(p){ return p.id !== me.id && ids.indexOf(p.id) < 0; });
+      var ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:570;background:rgba(6,9,14,.7);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end;padding:10px";
+      var sh = document.createElement("div");
+      sh.className = "sheet";
+      sh.style.cssText = "background:rgba(20,23,30,.98);border-radius:20px 20px 0 0;padding:14px;max-height:70vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(255,255,255,.14)";
+      sh.innerHTML = '<b style="font-size:15px">ضيف مين للجروب؟</b>'
+        + (pool.length ? pool.map(function(p){
+            return '<div class="row" data-add="' + esc(p.id) + '" style="align-items:center;gap:10px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
+              + '<div class="avatar" style="width:34px;height:34px;font-size:15px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
+              + '<b style="flex:1;font-size:14.5px">' + esc(p.nickname) + '</b><span style="opacity:.45">+</span></div>';
+          }).join("") : '<div class="small" style="opacity:.7;padding:10px">مفيش حد متوصل بيك لسه ينضاف.</div>')
+        + '<button class="btn ghost" id="gaCancel" style="margin-top:6px">إلغاء</button>';
+      ov.appendChild(sh); document.body.appendChild(ov);
+      ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+      sh.querySelector("#gaCancel").onclick = function(){ ov.remove(); };
+      sh.querySelectorAll("[data-add]").forEach(function(row){
+        row.onclick = async function(){
+          var uid = row.dataset.add;
+          var r = await sb.rpc("group_add_member", { p_conv: c.id, p_user: uid });
+          if (r.error) {
+            var m = r.error.message || "";
+            toast(m.indexOf("connected") >= 0 ? "لازم يكون من العيلة عندك" : (m.indexOf("admin") >= 0 ? "الأدمن بس اللي يضيف" : "مش عارف أضيفه"));
+            return;
+          }
+          ov.remove(); toast("اتضاف للجروب");
+          await reloadConv();
+        };
+      });
+    };
+  }
+  w.querySelector("#giLeave").onclick = async function(){
+    if (!(await uiConfirm("تسيب الجروب؟"))) return;
+    var r = await sb.rpc("group_leave", { p_conv: c.id });
+    if (r.error) { toast("مش عارف أخرج"); return; }
+    toast("خرجت من الجروب");
+    closeGroupInfo(); currentConv = null;
+    await refreshConvs(); renderChats(); showView("chats");
+  };
+}
+
 async function sendMessage(text, imageUrl, sticker){
   if (!currentConv) return;
   if (!text && !imageUrl && !sticker) return;
@@ -2268,7 +2419,7 @@ async function sendMessage(text, imageUrl, sticker){
   await renderThread(); await refreshConvs();
 }
 async function refreshConvs(){
-  const { data } = await sb.from("conversations").select("id,kind,title,created_at,conversation_members(user_id)");
+  const { data } = await sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)");
   convs = data || []; renderChats();
 }
 
