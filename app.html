@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z13">
+<meta name="app-build" content="20261205z14">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2302,7 +2302,7 @@ async function loadPresence(){
     (b.data || []).forEach(function(x){ BLOCKS[x.blocked] = 1; });
   } catch(e){}
   try {
-    var pr = await sb.from("conv_prefs").select("conversation_id,archived,hidden,cleared_at");
+    var pr = await sb.from("conv_prefs").select("conversation_id,archived,hidden,cleared_at,muted,pinned_at");
     PREFS = {};
     (pr.data || []).forEach(function(x){ PREFS[x.conversation_id] = x; });
   } catch(e){}
