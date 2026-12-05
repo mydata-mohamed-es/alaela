@@ -1785,20 +1785,38 @@ function bubbleFor(m, byId){
   return b;
 }
 /* ---------- typing indicator ---------- */
-var TYPING = {}, TYPING_SENT = {};
-function sendTyping(convId){
+var TYPING = {}, TYPING_SENT = {}, TYPING_ON = {}, TYPING_TIMERS = {};
+function typingPost(convId, on){
+  try { chan.send({ type: "broadcast", event: "typing", payload: { conv: convId, uid: me.id, on: !!on } }); } catch(e){}
+}
+/* first keystroke goes out at once; repeats are capped at one per 2s so the
+   other side keeps the dots alive while he types. An empty box sends stop now. */
+function sendTyping(convId, on){
   if (!chan || !convId || !me || !myProfile) return;
   var now = Date.now();
-  if (TYPING_SENT[convId] && now - TYPING_SENT[convId] < 2500) return;
-  TYPING_SENT[convId] = now;
-  try { chan.send({ type: "broadcast", event: "typing", payload: { conv: convId, uid: me.id } }); } catch(e){}
+  if (on) {
+    if (TYPING_ON[convId] && now - (TYPING_SENT[convId] || 0) < 2000) return;
+    TYPING_ON[convId] = true; TYPING_SENT[convId] = now;
+    typingPost(convId, true);
+  } else {
+    if (!TYPING_ON[convId]) return;
+    TYPING_ON[convId] = false; TYPING_SENT[convId] = 0;
+    typingPost(convId, false);
+  }
 }
 function onTyping(p){
   if (!p || !p.conv || !p.uid || !me || p.uid === me.id) return;
   var k = p.conv + ":" + p.uid;
-  TYPING[k] = Date.now() + 4500;
+  if (p.on === false) {
+    if (TYPING[k]) { delete TYPING[k]; renderTyping(); }
+    return;
+  }
+  TYPING[k] = Date.now() + 3500;
   renderTyping();
-  setTimeout(function(){ if (TYPING[k] && Date.now() >= TYPING[k]) { delete TYPING[k]; renderTyping(); } }, 5000);
+  if (!TYPING_TIMERS[k]) TYPING_TIMERS[k] = setInterval(function(){
+    if (!TYPING[k]) { clearInterval(TYPING_TIMERS[k]); delete TYPING_TIMERS[k]; return; }
+    if (Date.now() >= TYPING[k]) { delete TYPING[k]; clearInterval(TYPING_TIMERS[k]); delete TYPING_TIMERS[k]; renderTyping(); }
+  }, 400);
 }
 function typingHere(){
   if (!currentConv) return 0;
@@ -2156,7 +2174,7 @@ async function renderThread(){
   $("#btnEmoji").onclick = () => openEmojiPanel("chat");
   $("#btnSend").onclick = () => { sendMessage($("#chatInput").value.trim(), null); syncComposer(); };
   $("#chatInput").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#btnSend").click(); } };
-  $("#chatInput").oninput = function(){ syncComposer(); if (this.value.trim()) sendTyping(currentConv && currentConv.id); };
+  $("#chatInput").oninput = function(){ syncComposer(); var v = this.value.trim(); if (currentConv && currentConv.id) sendTyping(currentConv.id, !!v); };
   syncComposer();
   $("#btnMic").onclick = startRec;
   const rc = document.getElementById("recCancel"), rs = document.getElementById("recSend");
@@ -3314,6 +3332,7 @@ async function sendMessage(text, imageUrl, sticker){
   if (!text && !imageUrl && !sticker) return;
   const inp = $("#chatInput"); if (inp) inp.value = "";
   syncComposer();
+  try { sendTyping(currentConv.id, false); } catch(e){}
   const rid = replyTo ? replyTo.id : null;
   replyTo = null; renderReplyBar();
   const item = { temp_id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
