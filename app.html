@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205u">
+<meta name="app-build" content="20261205v">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -647,7 +647,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205u"></script>
+<script src="supabase.js?v=20261205v"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -2554,7 +2554,13 @@ async function openMedia(){
     var st = await navigator.mediaDevices.getUserMedia(cons);
     if (!call) { st.getTracks().forEach(function(t){ t.stop(); }); return false; }
     call.local = st;
-    if (call.kind === "video") { $("#localVideo").srcObject = st; }
+    if (call.kind === "video") {
+      var vt0 = st.getVideoTracks()[0] || null;
+      call.devId = vt0 ? camTrackId(vt0) : null;
+      call.facing = (vt0 && camFacing(vt0)) || "user";
+      $("#localVideo").srcObject = st;
+      $("#localVideo").classList.toggle("mirror", call.facing !== "environment");
+    }
     return true;
   } catch (e) {
     toast(call && call.kind === "video" ? "محتاج إذن الكاميرا والمايك" : "محتاج إذن المايك");
@@ -2683,114 +2689,174 @@ function setSpeaker(on){
   if (b) b.classList.toggle("on", !!on);
 }
 function toggleSpeaker(){ if (call) setSpeaker(!call.speaker); }
+function camTrackId(t){
+  try {
+    var st = (t.getSettings && t.getSettings()) || {};
+    if (st.deviceId) return st.deviceId;
+    var cap = (t.getCapabilities && t.getCapabilities()) || {};
+    return cap.deviceId || null;
+  } catch(e){ return null; }
+}
+function camFacing(t){
+  try {
+    var st = (t.getSettings && t.getSettings()) || {};
+    if (st.facingMode) return st.facingMode;
+    var cap = (t.getCapabilities && t.getCapabilities()) || {};
+    if (cap.facingMode && cap.facingMode.length) return cap.facingMode[0];
+  } catch(e){}
+  return null;
+}
+function grabFrame(stream){
+  return new Promise(function(res){
+    var v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.autoplay = true;
+    v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0";
+    document.body.appendChild(v);
+    var done = false;
+    function finish(out){ if (done) return; done = true; try { v.pause(); v.srcObject = null; } catch(e){} try { v.remove(); } catch(e){} res(out); }
+    try { v.srcObject = stream; } catch(e){ return finish(null); }
+    var t = setTimeout(function(){ finish(null); }, 1500);
+    v.onloadeddata = function(){
+      setTimeout(function(){
+        try {
+          var c = document.createElement("canvas"); c.width = 16; c.height = 16;
+          var g = c.getContext("2d"); g.drawImage(v, 0, 0, 16, 16);
+          clearTimeout(t);
+          finish(g.getImageData(0, 0, 16, 16).data);
+        } catch(e){ clearTimeout(t); finish(null); }
+      }, 220);
+    };
+    try { v.play(); } catch(e){}
+  });
+}
+function frameDiff(a, b){
+  if (!a || !b || a.length !== b.length) return -1;
+  var sum = 0, n = 0;
+  for (var i = 0; i < a.length; i += 4) { sum += Math.abs(a[i]-b[i]) + Math.abs(a[i+1]-b[i+1]) + Math.abs(a[i+2]-b[i+2]); n += 3; }
+  return n ? sum / n : -1;
+}
+async function openCamTrack(cons){
+  try {
+    var s2 = await navigator.mediaDevices.getUserMedia({ audio: false, video: cons });
+    var t = s2.getVideoTracks()[0];
+    if (!t) { try { s2.getTracks().forEach(function(x){ x.stop(); }); } catch(e){} return null; }
+    return t;
+  } catch(e){ return null; }
+}
 async function flipCam(){
   if (!call || call.kind !== "video" || !call.local) { toast("مفيش مكالمة فيديو شغالة"); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("الجهاز مش بيدعم تبديل الكاميرا"); return; }
   if (call._flipping) return;
   call._flipping = true;
   var oldTrack = call.local.getVideoTracks()[0] || null;
-  var st = (oldTrack && oldTrack.getSettings) ? oldTrack.getSettings() : {};
-  var curFacing = st.facingMode || call.facing || "user";
+  if (!oldTrack) { call._flipping = false; toast("الكاميرا مقفولة، شغلها الأول"); return; }
+  var oldId = call.devId || camTrackId(oldTrack);
+  var curFacing = camFacing(oldTrack) || call.facing || "user";
   var want = (curFacing === "environment") ? "user" : "environment";
   var wantName = want === "environment" ? "الخلفية" : "الأمامية";
-  var vt = null;
   var VC = { width: { ideal: 640 }, height: { ideal: 480 } };
+  var lvEl = document.getElementById("localVideo");
+  var before = lvEl ? await grabFrame(call.local) : null;
 
-  function stopOld() { try { if (oldTrack) oldTrack.stop(); } catch(e){} }
-  function openWith(c) {
-    return navigator.mediaDevices.getUserMedia({ audio: false, video: c }).then(function(s2){
-      return s2.getVideoTracks()[0];
-    });
-  }
+  function stopTrack(t){ try { if (t) t.stop(); } catch(e){} }
+  function close(){ if (call) call._flipping = false; }
 
+  // candidate cameras, most specific first
+  var cands = [];
   try {
-    // 1) some devices can switch in place
-    if (oldTrack && oldTrack.applyConstraints) {
-      try {
-        await oldTrack.applyConstraints({ facingMode: want });
-        var now = oldTrack.getSettings ? oldTrack.getSettings() : {};
-        if (now && now.facingMode === want) {
-          call.facing = want;
-          toast("الكاميرا " + wantName);
-          return;
-        }
-      } catch(e){}
-    }
-
-    // 2) pick the other physical camera by deviceId (most reliable inside a WebView)
-    var vids = [];
-    try {
-      var devs = await navigator.mediaDevices.enumerateDevices();
-      vids = devs.filter(function(d){ return d.kind === "videoinput"; });
-    } catch(e){}
-    var curId = st.deviceId || null;
-    var pick = null;
+    var devs = await navigator.mediaDevices.enumerateDevices();
+    var vids = devs.filter(function(d){ return d.kind === "videoinput" && d.deviceId; });
     for (var i = 0; i < vids.length; i++) {
       var d = vids[i];
-      if (!d.deviceId || d.deviceId === curId) continue;
+      if (oldId && d.deviceId === oldId) continue;
       var l = String(d.label || "").toLowerCase();
-      var isBack = l.indexOf("back") >= 0 || l.indexOf("rear") >= 0 || l.indexOf("environment") >= 0;
-      var isFront = l.indexOf("front") >= 0 || l.indexOf("user") >= 0 || l.indexOf("face") >= 0;
-      if ((want === "environment" && isBack) || (want === "user" && isFront)) { pick = d; break; }
+      var back = l.indexOf("back") >= 0 || l.indexOf("rear") >= 0 || l.indexOf("environment") >= 0;
+      var front = l.indexOf("front") >= 0 || l.indexOf("user") >= 0 || l.indexOf("face") >= 0;
+      if (want === "environment" && back) cands.unshift({ deviceId: { exact: d.deviceId } });
+      else if (want === "user" && front) cands.unshift({ deviceId: { exact: d.deviceId } });
+      else cands.push({ deviceId: { exact: d.deviceId } });
     }
-    if (!pick) {
-      for (var j = 0; j < vids.length; j++) {
-        if (vids[j].deviceId && vids[j].deviceId !== curId) { pick = vids[j]; break; }
-      }
-    }
+  } catch(e){}
+  cands.push({ facingMode: { exact: want } });
+  cands.push({ facingMode: want });
 
-    // 3) release the current camera first: Android hands out one at a time
-    stopOld();
-    if (pick) {
-      try { vt = await openWith({ deviceId: { exact: pick.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }); } catch(e){}
+  var tried = 0, picked = null;
+  for (var k = 0; k < cands.length && tried < 5; k++) {
+    tried++;
+    var cons = Object.assign({}, cands[k], VC);
+    stopTrack(oldTrack);                       // Android gives out one camera at a time
+    var nt = await openCamTrack(cons);
+    if (!nt) continue;
+    var nid = camTrackId(nt), nface = camFacing(nt);
+    // same physical camera? then this candidate did not switch anything
+    if ((oldId && nid && nid === oldId) || (!nid && nface && nface === curFacing && !before)) {
+      stopTrack(nt); continue;
     }
-    if (!vt) { try { vt = await openWith(Object.assign({ facingMode: want }, VC)); } catch(e){} }
-    if (!vt) { try { vt = await openWith(Object.assign({ facingMode: { exact: want } }, VC)); } catch(e){} }
+    if (before) {
+      var after = await grabFrame(new MediaStream([nt]));
+      var diff = frameDiff(before, after);
+      if (diff >= 0 && diff < 8) { stopTrack(nt); continue; }   // identical picture: same camera
+    }
+    picked = { track: nt, id: nid, facing: nface };
+    break;
+  }
 
-    if (!vt) {
-      // 4) nothing worked: bring the old camera back so the call keeps working
-      var back = null;
-      try { back = await openWith(Object.assign({ facingMode: curFacing }, VC)); } catch(e){}
-      if (back && call && call.local) {
-        call.local.addTrack(back);
-        if (call.pc) {
-          var ss = call.pc.getSenders();
-          for (var k = 0; k < ss.length; k++) {
-            if (ss[k].track && ss[k].track.kind === "video") { try { await ss[k].replaceTrack(back); } catch(e){} break; }
-          }
+  if (!picked) {
+    // put the original camera back so the call keeps working
+    var backT = null;
+    if (oldId) backT = await openCamTrack(Object.assign({ deviceId: { exact: oldId } }, VC));
+    if (!backT) backT = await openCamTrack(Object.assign({ facingMode: curFacing }, VC));
+    if (backT && call && call.local) {
+      call.local.addTrack(backT);
+      try {
+        var ss0 = call.pc ? call.pc.getSenders() : [];
+        for (var q = 0; q < ss0.length; q++) {
+          if (ss0[q].track && ss0[q].track.kind === "video") { await ss0[q].replaceTrack(backT); break; }
         }
-        var lv0 = document.getElementById("localVideo");
-        if (lv0) { lv0.srcObject = call.local; try { lv0.play(); } catch(e){} }
-      }
-      toast("الكاميرا التانية مش متاحة على الجهاز ده");
-      return;
+      } catch(e){}
+      if (lvEl) { lvEl.srcObject = null; lvEl.srcObject = call.local; try { lvEl.play(); } catch(e){} }
     }
+    close();
+    toast("الكاميرا التانية مش متاحة على الجهاز ده");
+    return;
+  }
 
-    if (!call) { try { vt.stop(); } catch(e){} return; }
-
+  var vt = picked.track;
+  if (!call) { stopTrack(vt); return; }
+  // swap on the peer's side
+  try {
     if (call.pc) {
-      var senders = call.pc.getSenders();
-      var swapped = false;
+      var senders = call.pc.getSenders(), swapped = false;
       for (var m = 0; m < senders.length; m++) {
         if (senders[m].track && senders[m].track.kind === "video") {
           try { await senders[m].replaceTrack(vt); swapped = true; } catch(e){}
           break;
         }
       }
-      if (!swapped) { try { call.pc.addTrack(vt, call.local); } catch(e){} }
+      if (!swapped && call.pc.getTransceivers) {
+        var trs = call.pc.getTransceivers();
+        for (var n = 0; n < trs.length; n++) {
+          var tr = trs[n];
+          if (tr.sender && (!tr.sender.track || tr.sender.track.kind === "video")) {
+            try { await tr.sender.replaceTrack(vt); swapped = true; } catch(e){}
+            break;
+          }
+        }
+      }
     }
-    try { if (oldTrack) call.local.removeTrack(oldTrack); } catch(e){}
-    try { call.local.addTrack(vt); } catch(e){}
-    var real = (vt.getSettings && vt.getSettings().facingMode) || want;
-    call.facing = real;
-    var lv = document.getElementById("localVideo");
-    if (lv) { lv.srcObject = call.local; try { lv.play(); } catch(e){} }
-    toast("الكاميرا " + (real === "environment" ? "الخلفية" : "الأمامية"));
-  } catch (e) {
-    toast("مش عارف أبدل الكاميرا");
-  } finally {
-    if (call) call._flipping = false;
+  } catch(e){}
+  try { call.local.removeTrack(oldTrack); } catch(e){}
+  try { call.local.addTrack(vt); } catch(e){}
+  call.facing = picked.facing || want;
+  call.devId = picked.id || null;
+  if (lvEl) {
+    lvEl.srcObject = null;
+    lvEl.srcObject = call.local;
+    lvEl.classList.toggle("mirror", call.facing !== "environment");
+    try { lvEl.play(); } catch(e){}
   }
+  close();
+  toast("الكاميرا " + wantName);
 }
 async function acceptCall(){
   if (!call) return;
@@ -3093,7 +3159,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205u";
+var APP_BUILD = "20261205v";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
