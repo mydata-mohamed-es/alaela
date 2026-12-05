@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z30">
+<meta name="app-build" content="20261205z31">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -487,6 +487,14 @@ body{
 .themesw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .roundico{width:38px;height:38px;min-width:38px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;line-height:1}
 .roundico:active{transform:scale(.94)}
+#storiesRow{display:flex;gap:10px;overflow-x:auto;margin:0 14px 12px;padding:2px 0 4px}
+#storiesRow::-webkit-scrollbar{display:none}
+.storyRing{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;cursor:pointer}
+.storyRing .av{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;border:2px solid rgba(120,170,255,.85);background:rgba(255,255,255,.06)}
+.storyRing.mine .av{border-color:rgba(120,170,255,.45)}
+.storyRing.add .av{border-style:dashed;border-color:rgba(255,255,255,.35);color:#9fb3d1}
+.storyRing .av img{width:100%;height:100%;object-fit:cover}
+.storyRing span{font-size:10.5px;opacity:.8;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #callFloat{position:fixed;left:14px;bottom:96px;width:104px;height:150px;border-radius:16px;overflow:hidden;z-index:79;background:#111214;box-shadow:0 12px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
 #callFloat.hidden{display:none}
 #callFloat video{display:block!important;width:100%;height:100%;object-fit:cover;position:static}
@@ -974,6 +982,7 @@ async function loadAll(){
   await loadHidden();
   await loadStars();
   try { await loadMissed(); } catch(e){}
+  try { await loadStories(); } catch(e){}
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
@@ -1328,6 +1337,10 @@ function renderChats(){
   var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
   try { renderMissedBadge(); } catch(e){}
 
+  var stRow = el("div", "");
+  stRow.id = "storiesRow";
+  box.appendChild(stRow);
+  try { renderStoriesRow(); } catch(e){}
   var sWrap = el("div", "glass card");
   sWrap.style.margin = "0 14px 12px";
   sWrap.innerHTML = '<input id="chatSearch" placeholder="ابحث في الشاتات" value="' + esc(CHATQ) + '" style="width:100%;background:transparent;border:0;outline:none;color:#eef3fb;font-family:inherit;font-size:15px;padding:12px 6px">';
@@ -2775,6 +2788,126 @@ async function endGroupCall(notify){
 async function sendGroupSigFor(g, kind, payload, to){
   if (!g) return;
   try { await sb.from("call_signals").insert({ call_id: g.id, from_user: me.id, kind: kind, payload: payload || {}, to_user: to || null }); } catch(e){}
+}
+/* ===== status / ستوري (disappears after 24 hours) ===== */
+var STORIES = [];
+var ST_BG = [
+  "linear-gradient(160deg,#1b2a4a,#0b1220)",
+  "linear-gradient(160deg,#0f3d3e,#06131a)",
+  "linear-gradient(160deg,#3a1d4d,#12061a)",
+  "linear-gradient(160deg,#4a2a12,#160c05)",
+  "linear-gradient(160deg,#123a1e,#06140b)",
+  "linear-gradient(160deg,#43121e,#160508)"
+];
+async function loadStories(){
+  try {
+    var r = await sb.from("stories").select("id,user_id,kind,body,image_url,bg,created_at,expires_at").gt("expires_at", new Date().toISOString()).order("created_at");
+    STORIES = r.data || [];
+  } catch(e){ STORIES = []; }
+  renderStoriesRow();
+}
+function storiesByUser(){
+  var m = {};
+  (STORIES || []).forEach(function(s){ (m[s.user_id] = m[s.user_id] || []).push(s); });
+  return m;
+}
+function renderStoriesRow(){
+  var box = document.getElementById("storiesRow");
+  if (!box) return;
+  var m = storiesByUser();
+  var ids = Object.keys(m);
+  var mine = ids.indexOf(me.id) >= 0;
+  var html = '<div class="storyRing add" data-add="1"><div class="av">＋</div><span>حالتي</span></div>';
+  if (mine) {
+    html = '<div class="storyRing mine" data-view="' + me.id + '"><div class="av">' + avHTML(profOf(me.id)) + '</div><span>حالتي</span></div>';
+  }
+  ids.forEach(function(uid){
+    if (uid === me.id) return;
+    var p = profOf(uid);
+    html += '<div class="storyRing" data-view="' + uid + '"><div class="av">' + avHTML(p) + '</div><span>' + esc(p.nickname || "") + '</span></div>';
+  });
+  box.innerHTML = html;
+  box.querySelectorAll("[data-add]").forEach(function(n){ n.onclick = openStatusComposer; });
+  box.querySelectorAll("[data-view]").forEach(function(n){ n.onclick = function(){ openStoryViewer(n.dataset.view); }; });
+}
+function openStatusComposer(){
+  var old = document.getElementById("stCompose"); if (old) old.remove();
+  var w = document.createElement("div"); w.id = "stCompose";
+  w.style.cssText = "position:fixed;inset:0;z-index:565;background:rgba(6,8,14,.96);backdrop-filter:blur(16px);display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom))";
+  w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
+    + '<button class="btn ghost small" id="stCancel">إلغاء</button><b style="font-size:16px">حالة جديدة</b><span style="width:56px"></span></div>'
+    + '<div id="stPreview" style="flex:1;margin:14px 0;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:20px;background:' + ST_BG[0] + '">'
+    + '<div id="stPreviewText" style="font-size:22px;text-align:center;line-height:1.6;white-space:pre-wrap;opacity:.55">اكتب حالتك هنا...</div></div>'
+    + '<textarea id="stText" placeholder="اكتب حالتك..." maxlength="300" style="width:100%;min-height:74px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef3fb;font-family:inherit;font-size:16px;padding:12px;outline:none"></textarea>'
+    + '<div class="row" id="stBgs" style="gap:8px;margin:12px 0"></div>'
+    + '<button class="btn" id="stPublish" style="width:100%">نشر الحالة</button>';
+  document.body.appendChild(w);
+  var chosen = 0;
+  var bgs = w.querySelector("#stBgs");
+  ST_BG.forEach(function(b, i){
+    var d = document.createElement("button");
+    d.style.cssText = "width:34px;height:34px;border-radius:50%;border:2px solid " + (i === 0 ? "#fff" : "transparent") + ";background:" + b;
+    d.onclick = function(){
+      chosen = i;
+      w.querySelector("#stPreview").style.background = b;
+      [].slice.call(bgs.children).forEach(function(c, k){ c.style.borderColor = k === i ? "#fff" : "transparent"; });
+    };
+    bgs.appendChild(d);
+  });
+  var ta = w.querySelector("#stText"), pv = w.querySelector("#stPreviewText");
+  ta.oninput = function(){ var v = ta.value.trim(); pv.textContent = v || "اكتب حالتك هنا..."; pv.style.opacity = v ? "1" : ".55"; };
+  w.querySelector("#stCancel").onclick = function(){ w.remove(); };
+  w.querySelector("#stPublish").onclick = async function(){
+    var txt = (ta.value || "").trim();
+    if (!txt) { toast("اكتب حاجة الأول"); return; }
+    var r = await sb.from("stories").insert({ user_id: me.id, kind: "text", body: txt, bg: ST_BG[chosen] });
+    if (r.error) { toast("مش عارف أنشر الحالة"); return; }
+    w.remove();
+    toast("الحالة اتنشرت");
+    await loadStories();
+  };
+}
+function openStoryViewer(uid){
+  var m = storiesByUser();
+  var list = (m[uid] || []).slice();
+  if (!list.length) return;
+  var old = document.getElementById("storyView"); if (old) old.remove();
+  var i = 0, timer = null;
+  var w = document.createElement("div"); w.id = "storyView";
+  w.style.cssText = "position:fixed;inset:0;z-index:572;background:#05070c;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom))";
+  document.body.appendChild(w);
+  function stop(){ clearTimeout(timer); timer = null; }
+  function close(){ stop(); try { w.remove(); } catch(e){} }
+  function draw(){
+    var s = list[i];
+    var p = profOf(uid);
+    var bars = list.map(function(_, k){
+      return '<div style="flex:1;height:3px;border-radius:2px;background:' + (k < i ? "#fff" : (k === i ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.25)")) + '"></div>';
+    }).join("");
+    w.innerHTML = '<div class="row" style="gap:4px;padding:2px 4px 0">' + bars + '</div>'
+      + '<div class="row" style="justify-content:space-between;align-items:center;padding:10px 4px 6px">'
+      + '<div class="row" style="gap:8px;align-items:center"><div class="avatar" style="width:30px;height:30px;font-size:15px">' + avHTML(p) + '</div>'
+      + '<b style="font-size:14px">' + esc(uid === me.id ? "حالتي" : (p.nickname || "")) + '</b>'
+      + '<span class="small" style="opacity:.6">' + timeAgo(s.created_at) + '</span></div>'
+      + '<button class="btn ghost small" id="stvClose">✕</button></div>'
+      + '<div id="stvBody" style="flex:1;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:22px;background:' + (s.bg || ST_BG[0]) + '">'
+      + '<div style="font-size:23px;text-align:center;line-height:1.65;white-space:pre-wrap">' + esc(s.body || "") + '</div></div>'
+      + '<div class="row" style="gap:10px;justify-content:space-between;padding:12px 6px 0">'
+      + '<button class="btn ghost small" id="stvPrev">السابق</button>'
+      + (uid === me.id ? '<button class="btn ghost small" id="stvDel" style="color:#ff8b8b">حذف</button>' : '<span></span>')
+      + '<button class="btn ghost small" id="stvNext">التالي</button></div>';
+    w.querySelector("#stvClose").onclick = close;
+    w.querySelector("#stvPrev").onclick = function(){ stop(); if (i > 0) { i--; draw(); } else close(); };
+    w.querySelector("#stvNext").onclick = function(){ stop(); if (i < list.length - 1) { i++; draw(); } else close(); };
+    var del = w.querySelector("#stvDel");
+    if (del) del.onclick = async function(){
+      await sb.from("stories").delete().eq("id", s.id).eq("user_id", me.id);
+      stop(); close(); toast("اتمسحت"); await loadStories();
+    };
+    stop();
+    timer = setTimeout(function(){ if (i < list.length - 1) { i++; draw(); } else close(); }, 6000);
+  }
+  draw();
 }
 var MISSED = [];
 function missedSeenMs(){ try { return parseInt(localStorage.getItem("alaela:missedSeenMs") || "0", 10) || 0; } catch(e){ return 0; } }
@@ -4319,6 +4452,8 @@ window.alaelaBack = function(){
     if (g("grpInfo")) { closeGroupInfo(); return true; }
     if (g("callLog")) { closeCallLog(); return true; }
     if (g("peerInfo")) { g("peerInfo").remove(); return true; }
+    if (g("storyView")) { g("storyView").remove(); return true; }
+    if (g("stCompose")) { g("stCompose").remove(); return true; }
     if (typeof GCALL !== "undefined" && GCALL) { endGroupCall(true); return true; }
     if (g("starsWrap")) { closeStars(); return true; }
     if (g("stickerPick")) { closeStickerPicker(); return true; }
