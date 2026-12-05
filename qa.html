@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z41">
+<meta name="app-build" content="20261205z43">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -597,6 +597,21 @@ body{
 #searchWrap .sw-empty{opacity:.62;text-align:center;padding:26px;font-size:13.5px}
 .fwdrow:active{background:rgba(82,133,250,.22)!important}
 
+/* ===== v3.6: swipe-to-reply + multi-select ===== */
+.bubble{position:relative;transition:transform .16s ease}
+.bubble.swiping{transition:none}
+.bubble.will-reply{outline:2px solid rgba(146,238,255,.6);outline-offset:2px}
+.bubble.sel{outline:2px solid #5285fa;outline-offset:2px}
+.bubble.sel:before{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(82,133,250,.18);pointer-events:none}
+#selBar{position:fixed;top:0;left:0;right:0;z-index:70;display:flex;align-items:center;gap:6px;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;
+  background:linear-gradient(180deg,#2b3652,#1a2130);border-bottom:1px solid rgba(146,238,255,.28);
+  box-shadow:0 10px 26px rgba(0,0,0,.45)}
+#selBar .sb-n{flex:1;min-width:0;font-size:13.5px;font-weight:700;color:#eef3fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#selBar button{background:transparent;border:0;color:#dfe8f5;font-family:inherit;font-size:12.5px;padding:8px 9px;border-radius:11px}
+#selBar button:active{background:rgba(255,255,255,.14)}
+#selBar button[disabled]{opacity:.35}
+#selBar button.danger{color:#ff9a9a}
 </style>
 </head>
 <body>
@@ -1859,7 +1874,7 @@ function bubbleFor(m, byId){
   if (qEl) qEl.onclick = function(ev){ ev.stopPropagation(); jumpToMsg(qEl.dataset.jump); };
   if (!m._queued) {
     let tmr = null;
-    const start = () => { clearTimeout(tmr); tmr = setTimeout(() => openMsgMenu(m, b), 450); };
+    const start = () => { clearTimeout(tmr); tmr = setTimeout(() => { if (SEL.on) toggleSel(m); else enterSelect(m); }, 450); };
     const stop = () => clearTimeout(tmr);
     b.addEventListener("touchstart", start, { passive: true });
     b.addEventListener("touchend", stop);
@@ -1867,8 +1882,9 @@ function bubbleFor(m, byId){
     b.addEventListener("mousedown", start);
     b.addEventListener("mouseup", stop);
     b.addEventListener("mouseleave", stop);
-    b.addEventListener("contextmenu", (e) => { e.preventDefault(); openMsgMenu(m, b); });
+    b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (SEL.on) toggleSel(m); else enterSelect(m); });
     b.querySelectorAll(".reac").forEach(r => r.onclick = (e) => { e.stopPropagation(); toggleReaction(m.id, r.dataset.emoji); });
+    wireSwipeReply(m, b);
   }
   return b;
 }
@@ -2252,7 +2268,7 @@ async function renderThread(){
   const hidden = hiddenForMe();
   const visible = msgs.filter(m => !hidden.includes(m.id));
   if (!visible.length) mbox.innerHTML = `<div class="empty">مفيش رسايل لسه. ابدأ السلام 🖐</div>`;
-  const byId = {}; msgs.forEach(m => { byId[m.id] = m; });
+  const byId = {}; msgs.forEach(m => { byId[m.id] = m; }); window.MSG_MAP = byId;
   visible.forEach(m => mbox.appendChild(bubbleFor(m, byId)));
   queueFor(currentConv.id).forEach(q => mbox.appendChild(bubbleFor(Object.assign({}, q, { _queued: true }), byId)));
   renderReplyBar();
@@ -2270,6 +2286,7 @@ async function renderThread(){
   if (rs) rs.onclick = () => stopRec(false);
   renderTyping();
   mbox.scrollTop = mbox.scrollHeight;
+  if (SEL.on) paintSel();
   const unread = msgs.filter(m => m.sender_id !== me.id && !m.read_at).map(m => m.id);
   if (unread.length && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible") {
     try { await sb.rpc("msg_read", { p_ids: unread }); } catch(e){}
@@ -2482,6 +2499,139 @@ async function toggleReaction(mid, emoji){
   await reloadReactions(threadMsgs);
   await renderThread();
 }
+/* ===== v3.6: swipe-to-reply + multi-select (qa) ===== */
+var SEL = { on: false, ids: [], last: null };
+
+function selMsgById(id){
+  if (window.MSG_MAP && window.MSG_MAP[id]) return window.MSG_MAP[id];
+  for (var i = 0; i < (threadMsgs || []).length; i++) if (threadMsgs[i].id === id) return threadMsgs[i];
+  return null;
+}
+function enterSelect(m){
+  SEL.on = true; SEL.ids = [m.id]; SEL.last = m.id; paintSel();
+}
+function toggleSel(m){
+  var i = SEL.ids.indexOf(m.id);
+  if (i >= 0) SEL.ids.splice(i, 1); else SEL.ids.push(m.id);
+  SEL.last = m.id;
+  if (!SEL.ids.length) exitSelect(); else paintSel();
+}
+function exitSelect(){
+  SEL.on = false; SEL.ids = []; SEL.last = null;
+  var bar = document.getElementById("selBar"); if (bar) bar.remove();
+  var tb = $("#topbar"); if (tb) tb.style.visibility = "";
+  document.querySelectorAll("#msgs .bubble.sel").forEach(function(n){ n.classList.remove("sel"); });
+}
+function paintSel(){
+  if (!SEL.on) { exitSelect(); return; }
+  var bar = document.getElementById("selBar");
+  if (!bar){
+    bar = document.createElement("div"); bar.id = "selBar"; document.body.appendChild(bar);
+    var tb = $("#topbar"); if (tb) tb.style.visibility = "hidden";
+  }
+  var n = SEL.ids.length;
+  bar.innerHTML = '<button data-s="close" aria-label="' + L("إلغاء", "Cancel") + '">✕</button>'
+    + '<span class="sb-n">' + (n === 1 ? L("رسالة واحدة", "1 selected") : n + " " + L("رسايل", "selected")) + '</span>'
+    + '<button data-s="reply"' + (n === 1 ? "" : " disabled") + '>' + L("رد", "Reply") + '</button>'
+    + '<button data-s="fwd">' + L("تحويل", "Forward") + '</button>'
+    + '<button data-s="del" class="danger">' + L("حذف", "Delete") + '</button>'
+    + '<button data-s="more"' + (n === 1 ? "" : " disabled") + '>⋯</button>';
+  bar.querySelectorAll("[data-s]").forEach(function(btn){ btn.onclick = function(){ selAction(btn.dataset.s); }; });
+  document.querySelectorAll("#msgs .bubble").forEach(function(node){
+    node.classList.toggle("sel", SEL.ids.indexOf(node.dataset.id) >= 0);
+  });
+}
+function selAction(a){
+  var msgs = SEL.ids.map(selMsgById).filter(Boolean);
+  if (a === "close") return exitSelect();
+  if (a === "reply"){ var m = msgs[0]; exitSelect(); if (!m) return; replyTo = m; renderReplyBar(); var i = $("#chatInput"); if (i) i.focus(); return; }
+  if (a === "more"){ var m2 = msgs[0]; var node = m2 ? document.querySelector('#msgs .bubble[data-id="' + m2.id + '"]') : null; exitSelect(); if (m2) openMsgMenu(m2, node); return; }
+  if (a === "fwd"){ openForwardSheet(msgs); return; }
+  if (a === "del"){ selDelete(msgs); return; }
+}
+async function selDelete(msgs){
+  var live = msgs.filter(function(m){ return !m.deleted_at; });
+  if (!live.length) { exitSelect(); return; }
+  var allMine = live.every(function(m){ return m.sender_id === me.id; });
+  var txt = allMine
+    ? (live.length === 1 ? L("تحذف الرسالة للكل؟", "Delete for everyone?") : L("تحذف الرسايل دي للكل؟", "Delete all of these for everyone?"))
+    : (live.length === 1 ? L("تحذف الرسالة عندك؟", "Delete for you?") : L("تحذف الرسايل دي عندك؟", "Delete all of these for you?"));
+  if (!(await uiConfirm(txt))) return;
+  var fail = 0;
+  for (var i = 0; i < live.length; i++){
+    var m = live[i];
+    if (allMine){ var r = await sb.rpc("msg_delete_all", { p_id: m.id }); if (r.error) fail++; }
+    else hideForMe(m.id);
+  }
+  exitSelect();
+  await renderThread();
+  toast(fail ? L("بعض الرسايل محصلتش", "Some messages failed") : (allMine ? L("اتشالت للكل", "Deleted for everyone") : L("اتشالت عندك", "Deleted for you")));
+}
+async function doForwardMany(list, cid){
+  var rows = list.map(function(m){
+    return { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
+      sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null,
+      video_url: m.video_url || null, file_url: m.file_url || null, file_name: m.file_name || null,
+      file_size: m.file_size || null, forwarded: true };
+  });
+  var r = await sb.from("messages").insert(rows);
+  if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
+  exitSelect();
+  toast(list.length > 1 ? L("اتحوّلت " + list.length + " رسايل", "Forwarded " + list.length) : L("اتحوّلت", "Forwarded"));
+  await refreshConvs();
+  renderChats();
+  if (currentConv && currentConv.id === cid) await renderThread();
+}
+function wireSwipeReply(m, b){
+  var sx = 0, sy = 0, dx = 0, armed = false, decided = false, dragging = false;
+  function down(e){
+    if (SEL.on || m._queued) return;
+    var t = e.touches ? e.touches[0] : e;
+    sx = t.clientX; sy = t.clientY; dx = 0; armed = true; decided = false; dragging = false;
+  }
+  function move(e){
+    if (!armed) return;
+    var t = e.touches ? e.touches[0] : e;
+    dx = t.clientX - sx; var dy = t.clientY - sy;
+    if (!decided){
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.4){ decided = true; dragging = true; b.classList.add("swiping"); }
+      else { armed = false; return; }
+    }
+    var v = Math.min(dx, 96);
+    b.style.transform = "translateX(" + v + "px)";
+    b.classList.toggle("will-reply", v >= 56);
+  }
+  function up(){
+    if (!armed) return;
+    armed = false;
+    if (!dragging) return;
+    dragging = false;
+    b.classList.remove("swiping");
+    b.style.transform = "";
+    var hit = dx >= 56;
+    b.classList.remove("will-reply");
+    if (hit && !SEL.on){ replyTo = m; renderReplyBar(); var i = $("#chatInput"); if (i) i.focus(); }
+  }
+  b.addEventListener("touchstart", down, { passive: true });
+  b.addEventListener("touchmove", move, { passive: true });
+  b.addEventListener("touchend", up);
+  b.addEventListener("touchcancel", up);
+  b.addEventListener("mousedown", function(e){ if (e.button === 0) down(e); });
+  b.addEventListener("mousemove", move);
+  b.addEventListener("mouseup", up);
+  b.addEventListener("mouseleave", up);
+}
+document.addEventListener("click", function(e){
+  if (!SEL.on) return;
+  if (e.target.closest && (e.target.closest("#bottomnav") || e.target.closest("#btnBack"))){ exitSelect(); return; }
+  var b = e.target.closest ? e.target.closest("#msgs .bubble") : null;
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  var m = selMsgById(b.dataset.id);
+  if (m) toggleSel(m);
+}, true);
+
 /* ===== batch1: jump, forward, search ===== */
 function jumpToMsg(id){
   var box = $("#msgs"); if (!box) return;
@@ -2492,11 +2642,12 @@ function jumpToMsg(id){
   setTimeout(function(){ node.classList.remove("flash"); }, 2200);
 }
 function openForwardSheet(m){
+  var list = Array.isArray(m) ? m : [m];
   var ov = el("div", ""); ov.id = "fwdSheet";
   ov.style.cssText = "position:fixed;inset:0;z-index:69;background:rgba(6,9,14,.68);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end";
   var sh = el("div", "sheet");
   sh.style.cssText = "background:rgba(20,23,30,.98);border-radius:20px 20px 0 0;padding:12px 12px calc(16px + env(safe-area-inset-bottom));max-height:74vh;display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.14)";
-  sh.innerHTML = '<b style="font-size:15px;padding:2px 4px">' + L("تحويل الرسالة لـ", "Forward to") + '</b>'
+  sh.innerHTML = '<b style="font-size:15px;padding:2px 4px">' + (list.length > 1 ? L("تحويل " + list.length + " رسايل لـ", "Forward " + list.length + " to") : L("تحويل الرسالة لـ", "Forward to")) + '</b>'
     + '<input id="fwdQ" placeholder="' + L("دوّر على شات", "Find a chat") + '" style="background:rgba(255,255,255,.08);border:1px solid rgba(146,238,255,.2);border-radius:12px;color:#e9eef6;padding:9px 12px;font-family:inherit;font-size:14px;outline:none">'
     + '<div id="fwdList" style="overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>'
     + '<button class="btn ghost" id="fwdCancel">' + L("إلغاء", "Cancel") + '</button>';
@@ -2514,7 +2665,7 @@ function openForwardSheet(m){
         + '<b style="flex:1;font-size:14.5px;font-weight:600">' + esc(x.t) + '</b><span style="opacity:.45">↗</span></div>';
     }).join("");
     box.querySelectorAll("[data-cid]").forEach(function(r){
-      r.onclick = function(){ var cid = r.dataset.cid; ov.remove(); doForward(m, cid); };
+      r.onclick = function(){ var cid = r.dataset.cid; ov.remove(); doForwardMany(list, cid); };
     });
   }
   paint("");
@@ -5049,7 +5200,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z41";
+var APP_BUILD = "20261205z43";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
