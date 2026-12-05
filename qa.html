@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z46">
+<meta name="app-build" content="20261205z47">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2594,8 +2594,11 @@ async function doForwardMany(list, cid){
       video_url: m.video_url || null, file_url: m.file_url || null, file_name: m.file_name || null,
       file_size: m.file_size || null, forwarded: true };
   });
-  var r = await sb.from("messages").insert(rows);
-  if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
+  /* one insert per message, in order, so each gets its own timestamp and chat order is stable */
+  for (var i = 0; i < rows.length; i++) {
+    var r = await sb.from("messages").insert(rows[i]);
+    if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); await refreshConvs(); return; }
+  }
   exitSelect();
   toast(list.length > 1 ? L("اتحوّلت " + list.length + " رسايل", "Forwarded " + list.length) : L("اتحوّلت", "Forwarded"));
   await refreshConvs();
@@ -5238,7 +5241,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z46";
+var APP_BUILD = "20261205z47";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
