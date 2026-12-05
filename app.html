@@ -3456,14 +3456,27 @@ function nativeSession(){
 function nativeStart(){
   try { if (window.AndroidApp && window.AndroidApp.startService) window.AndroidApp.startService(); } catch(e){}
 }
+function pushReason(){
+  var e = String(PUSHSTATE.err || "");
+  if (!e) return "بيوصل توكن الجهاز للسيرفر عشان الإشعارات";
+  if (e.indexOf("no-bridge") > -1) return "الجزء الأندرويدي مش موصول: no-bridge";
+  if (e.indexOf("play-services") > -1) return "خدمات جوجل: " + e;
+  if (e.indexOf("no-token-yet") > -1) return "لسه مفيش توكن من فايربيز: no-token-yet";
+  return "السبب: " + e;
+}
 function registerPushToken(force){
   try {
     if (!window.AndroidPush || !window.AndroidPush.token) { PUSHSTATE.err = "no-bridge"; return; }
+    if (force && window.AndroidPush.request) { try { window.AndroidPush.request(); } catch(e){} }
     var t = window.AndroidPush.token();
     if (t && me) { window.alaelaToken(t); return; }
+    var why = "";
+    try { if (window.AndroidPush.error) why = window.AndroidPush.error() || ""; } catch(e){}
+    if (!why) { try { if (window.AndroidPush.gms) why = window.AndroidPush.gms() || ""; } catch(e){} }
     window._tokTries = force ? 1 : ((window._tokTries || 0) + 1);
-    PUSHSTATE.err = "no-token-yet";
+    PUSHSTATE.err = why || "no-token-yet";
     if (window._tokTries < 60) setTimeout(function(){ registerPushToken(); }, 6000);
+    try { var mv0 = document.getElementById("meView"); if (mv0 && !mv0.classList.contains("hidden")) renderMe(); } catch(e){}
   } catch(e) { PUSHSTATE.err = String((e && e.message) || e); }
 }
 function handleDeepLink(){
@@ -3859,7 +3872,7 @@ function renderMe(){
     <div class="small" style="margin-top:6px">كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.</div>`
     + (perms ? "" : `<div class="small" style="margin-top:10px;color:#ffb27a">الأزرار دي بتشتغل جوه تطبيق Sahret El3eila على الأندرويد. على المتصفح هتظهر بس من غير تحكم.</div>`)
     + rowHTML("الإشعارات", "عشان توصلك الرسايل والمكالمات", perms ? pill(perms.notif, "مفعّلة", "مقفولة") : "", "stNotif", "فتح")
-    + rowHTML("تسجيل الجهاز", "بيوصل توكن الجهاز للسيرفر عشان الإشعارات", (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
+    + rowHTML("تسجيل الجهاز", esc(pushReason()), (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
     + rowHTML("المايك", "للمكالمات والرسايل الصوتية", perms ? pill(perms.mic, "مسموح", "مرفوض") : "", "stMic", perms && perms.mic ? "إعدادات" : "سماح")
     + rowHTML("الكاميرا", "لمكالمات الفيديو", perms ? pill(perms.cam, "مسموح", "مرفوض") : "", "stCam", perms && perms.cam ? "إعدادات" : "سماح")
     + rowHTML("التشغيل في الخلفية", "عشان يوصلك جديد وانت بره التطبيق", perms ? pill(perms.battery, "مسموح", "مقيّد") : "", "stBattery", "فتح")
@@ -3877,7 +3890,7 @@ function renderMe(){
   if (stPushReg) stPushReg.onclick = () => {
     window._tokTries = 0;
     registerPushToken(true);
-    toast(PUSHSTATE.err ? ("التسجيل: " + PUSHSTATE.err) : "بيجرب يسجل الجهاز");
+    toast(pushReason());
     setTimeout(function(){ try { renderMe(); } catch(e){} }, 2500);
   };
   const stMic = st.querySelector("#stMic");
