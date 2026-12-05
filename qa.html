@@ -3380,6 +3380,14 @@ async function touchPresence(){
   if (!me) return;
   try { await sb.rpc("touch_presence", { p_state: "online" }); } catch(e){}
 }
+/* the native wrapper calls this on every resume: a WebView that was frozen in
+   the background can miss both the timer tick and the visibility event, which
+   is how someone who is actively chatting ends up shown as away. */
+window.alaelaResume = function(){
+  try { touchPresence(); } catch(e){}
+  try { if (!PUSHSTATE.ok) registerPushToken(); } catch(e){}
+  return true;
+};
 async function loadPresence(){
   try {
     var r = await sb.from("presence").select("user_id,last_seen,state");
@@ -3405,6 +3413,17 @@ function startPresence(){
   document.addEventListener("visibilitychange", function(){
     if (document.visibilityState === "visible") { touchPresence(); }
   });
+  window.addEventListener("pageshow", function(){ touchPresence(); });
+  window.addEventListener("focus", function(){ touchPresence(); });
+  if (!window._presTapBound) {
+    window._presTapBound = true;
+    var tapTouch = function(){
+      var now = Date.now();
+      if (now - (window._presLastTap || 0) > 20000) { window._presLastTap = now; touchPresence(); }
+    };
+    document.addEventListener("touchstart", tapTouch, true);
+    document.addEventListener("mousedown", tapTouch, true);
+  }
 }
 function nativePerms(){
   try {
@@ -3437,14 +3456,15 @@ function nativeSession(){
 function nativeStart(){
   try { if (window.AndroidApp && window.AndroidApp.startService) window.AndroidApp.startService(); } catch(e){}
 }
-function registerPushToken(){
+function registerPushToken(force){
   try {
-    if (!window.AndroidPush || !window.AndroidPush.token) return;
+    if (!window.AndroidPush || !window.AndroidPush.token) { PUSHSTATE.err = "no-bridge"; return; }
     var t = window.AndroidPush.token();
     if (t && me) { window.alaelaToken(t); return; }
-    window._tokTries = (window._tokTries || 0) + 1;
-    if (window._tokTries < 30) setTimeout(registerPushToken, 4000);
-  } catch(e){}
+    window._tokTries = force ? 1 : ((window._tokTries || 0) + 1);
+    PUSHSTATE.err = "no-token-yet";
+    if (window._tokTries < 60) setTimeout(function(){ registerPushToken(); }, 6000);
+  } catch(e) { PUSHSTATE.err = String((e && e.message) || e); }
 }
 function handleDeepLink(){
   try {
@@ -3839,6 +3859,7 @@ function renderMe(){
     <div class="small" style="margin-top:6px">كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.</div>`
     + (perms ? "" : `<div class="small" style="margin-top:10px;color:#ffb27a">الأزرار دي بتشتغل جوه تطبيق Sahret El3eila على الأندرويد. على المتصفح هتظهر بس من غير تحكم.</div>`)
     + rowHTML("الإشعارات", "عشان توصلك الرسايل والمكالمات", perms ? pill(perms.notif, "مفعّلة", "مقفولة") : "", "stNotif", "فتح")
+    + rowHTML("تسجيل الجهاز", "بيوصل توكن الجهاز للسيرفر عشان الإشعارات", (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
     + rowHTML("المايك", "للمكالمات والرسايل الصوتية", perms ? pill(perms.mic, "مسموح", "مرفوض") : "", "stMic", perms && perms.mic ? "إعدادات" : "سماح")
     + rowHTML("الكاميرا", "لمكالمات الفيديو", perms ? pill(perms.cam, "مسموح", "مرفوض") : "", "stCam", perms && perms.cam ? "إعدادات" : "سماح")
     + rowHTML("التشغيل في الخلفية", "عشان يوصلك جديد وانت بره التطبيق", perms ? pill(perms.battery, "مسموح", "مقيّد") : "", "stBattery", "فتح")
@@ -3852,6 +3873,13 @@ function renderMe(){
 
   const stNotif = st.querySelector("#stNotif");
   if (stNotif) stNotif.onclick = () => { if (!nativeOpen("notif")) toast("افتح التطبيق على الأندرويد"); };
+  const stPushReg = st.querySelector("#stPushReg");
+  if (stPushReg) stPushReg.onclick = () => {
+    window._tokTries = 0;
+    registerPushToken(true);
+    toast(PUSHSTATE.err ? ("التسجيل: " + PUSHSTATE.err) : "بيجرب يسجل الجهاز");
+    setTimeout(function(){ try { renderMe(); } catch(e){} }, 2500);
+  };
   const stMic = st.querySelector("#stMic");
   if (stMic) stMic.onclick = () => { if (!perms || !perms.mic) { if (!nativeReqPerms()) toast("افتح التطبيق على الأندرويد"); else setTimeout(renderMe, 1200); } else if (!nativeOpen("mic")) toast("افتح التطبيق على الأندرويد"); };
   const stCam = st.querySelector("#stCam");
@@ -4652,11 +4680,15 @@ async function checkUpdate(){
 }
 
 /* push token registration (Android app) */
+var PUSHSTATE = { ok: false, err: "" };
 window.alaelaToken = async function(t){
   try {
-    if (!t || !me) return;
-    await sb.from("device_tokens").upsert({ user_id: me.id, token: t, platform: "android", updated_at: new Date().toISOString() }, { onConflict: "user_id,token" });
-  } catch(e) {}
+    if (!t || !me) { PUSHSTATE.ok = false; PUSHSTATE.err = "no-token"; return; }
+    var r = await sb.from("device_tokens").upsert({ user_id: me.id, token: t, platform: "android", updated_at: new Date().toISOString() }, { onConflict: "user_id,token" });
+    if (r && r.error) { PUSHSTATE.ok = false; PUSHSTATE.err = r.error.message || "upsert"; }
+    else { PUSHSTATE.ok = true; PUSHSTATE.err = ""; }
+    try { var mv = document.getElementById("meView"); if (mv && !mv.classList.contains("hidden")) renderMe(); } catch(e){}
+  } catch(e) { PUSHSTATE.ok = false; PUSHSTATE.err = String((e && e.message) || e); }
 };
 (function(){
   var f = document.getElementById("callFloat");
