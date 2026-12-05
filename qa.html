@@ -954,16 +954,21 @@ async function bootAfterLogin(){
   if (myProfile.banned) { showBanned(); return; }
   $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.add("hidden"); $("#mainScreen").classList.remove("hidden");
   $("#meAvatar").innerHTML = avHTML(myProfile);
+  /* the list is shown before any request is awaited, so a slow or dead
+     request can never leave him looking at an empty feed */
+  window.__booting = true;
+  try { showView("chats"); } catch(e){}
+  window.BOOT_DONE = true;
+  try { natReady(); } catch(e){}
   try { await loadAll(); } catch(e){}
   try { subscribe(); } catch(e){}
   try { startPresence(); } catch(e){}
   try { handleDeepLink(); } catch(e){}
   setTimeout(checkPendingCalls, 1500);
   document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") setTimeout(checkPendingCalls, 800); });
-  showView("chats");
-  window.BOOT_DONE = true;
-  natReady();
-  checkUpdate();
+  try { showView("chats"); } catch(e){}
+  try { checkUpdate(); } catch(e){}
+  setTimeout(function(){ try { if (!convs || !convs.length) refreshConvs(); } catch(e){} }, 1800);
 }
 $("#btnJoin").onclick = async () => {
   const nick = $("#jNick").value.trim(), inv = $("#jInvite").value.trim().toUpperCase();
@@ -984,19 +989,30 @@ async function doLogout(){
 async function loadAll(){
   try { await loadAllInner(); } catch(e){ try { renderChats(); } catch(e2){} }
 }
+/* a request that never answers must not hold the app on an empty screen */
+function withTimeout(pr, ms, fallback){
+  return Promise.race([
+    Promise.resolve(pr).catch(function(){ return fallback; }),
+    new Promise(function(res){ setTimeout(function(){ res(fallback); }, ms); })
+  ]);
+}
 async function loadAllInner(){
   const [p, c, m, f] = await Promise.all([
-    sb.from("profiles").select("*").order("created_at"),
-    sb.from("conversations").select("id,kind,title,created_at,about,photo_url,add_policy,owner,conversation_members(user_id)"),
-    sb.from("messages").select("*").order("created_at", { ascending:false }).limit(300),
-    sb.from("posts").select("*").order("created_at", { ascending:false }).limit(60)
+    withTimeout(sb.from("profiles").select("*").order("created_at"), 7000, { data: null }),
+    withTimeout(convSelect(), 7000, { data: null }),
+    withTimeout(sb.from("messages").select("*").order("created_at", { ascending:false }).limit(300), 7000, { data: null }),
+    withTimeout(sb.from("posts").select("*").order("created_at", { ascending:false }).limit(60), 7000, { data: null })
   ]);
-  profiles = p.data || []; convs = c.data || []; window._msgs = m.data || []; posts = f.data || [];
-  await loadPresence();
-  await loadHidden();
-  await loadStars();
-  try { await loadMissed(); } catch(e){}
-  try { await loadStories(); } catch(e){}
+  if (p && Array.isArray(p.data)) profiles = p.data;
+  if (c && Array.isArray(c.data)) convs = c.data;
+  if (m && Array.isArray(m.data)) window._msgs = m.data;
+  if (f && Array.isArray(f.data)) posts = f.data;
+  await withTimeout(loadPresence(), 7000, null);
+  await withTimeout(loadHidden(), 7000, null);
+  await withTimeout(loadStars(), 7000, null);
+  try { await withTimeout(loadMissed(), 7000, null); } catch(e){}
+  try { await withTimeout(loadStories(), 7000, null); } catch(e){}
+  window.__booting = false;
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
@@ -1402,7 +1418,7 @@ function renderChats(){
     if (CHATQ && String(convTitle(c) || "").toLowerCase().indexOf(CHATQ) < 0) return false;
     return archivedOnly ? !!p.archived : !p.archived;
   });
-  if (!base.length) { box.appendChild(el("div", "empty", archivedOnly ? L("مفيش محادثات مؤرشفة", "No archived chats") : L("مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.", "No chats yet.<br>Open the family page and start talking."))); updateNavUnread(); return; }
+  if (!base.length) { box.appendChild(el("div", "empty", window.__booting && !archivedOnly ? "بيحمل..." : (archivedOnly ? L("مفيش محادثات مؤرشفة", "No archived chats") : L("مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.", "No chats yet.<br>Open the family page and start talking.")))); updateNavUnread(); return; }
   const sorted = base.slice().sort((a,b) => {
     const pa = (PREFS[a.id] || {}).pinned_at, pb = (PREFS[b.id] || {}).pinned_at;
     if (pa && !pb) return -1;
