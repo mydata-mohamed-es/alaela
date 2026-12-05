@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z10">
+<meta name="app-build" content="20261205z11">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2358,6 +2358,7 @@ async function adminRename(id){
 /* ---------- me ---------- */
 /* ---------- theme ---------- */
 var THEME_DEF = { mine: "#5f8ffb", mineInk: "#ffffff", other: "#222b38", otherInk: "#eef3fb", accent: "#5285fa", bg: "#070708", bgImg: "", bgDim: 35, glass: "#5285fa", glassA: 0.16 };
+var PALETTE = ["#5285fa", "#5f8ffb", "#16a34a", "#f97316", "#e11d48", "#7c3aed", "#0ea5e9", "#eab308", "#14b8a6", "#222b38", "#070708", "#e5e7eb"];
 function hexToRgb(h){
   try {
     var s = String(h || "").replace("#", "");
@@ -2428,13 +2429,7 @@ function quietOf(hex, bgHex){
 }
 function applyTheme(t){
   var m = Object.assign({}, THEME_DEF, t || {});
-  var base = m.color || m.mine || m.accent || THEME_DEF.accent;
-  m.color = base;
-  m.mine = base;
-  m.accent = base;
-  m.glass = base;
-  m.mineInk = isLightHex(base) ? "#101014" : "#ffffff";
-  m.other = quietOf(base, m.bg);
+  m.mineInk = isLightHex(m.mine) ? "#101014" : "#ffffff";
   m.otherInk = isLightHex(m.other) ? "#101014" : "#eef3fb";
   var r = document.documentElement.style;
   r.setProperty("--my-bubble", m.mine);
@@ -2539,8 +2534,11 @@ function renderMe(){
   const swRow = (label, key, list) => { const c0 = String(cur[key] || "").toLowerCase(); if (c0 && !list.some(x => x.toLowerCase() === c0)) list = [cur[key]].concat(list); return `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`; };
   const th = el("div", "glass card");
   th.innerHTML = `<b>المظهر</b><div class="small" style="margin-top:6px">ألوان الشات والخلفية بتاعتك انت بس، وبتتحفظ مع حسابك.</div>`
-    + swRow("لون التطبيق", "color", ["#5285fa", "#16a34a", "#f97316", "#e11d48", "#7c3aed", "#0ea5e9", "#eab308", "#14b8a6"])
-    + swRow("الخلفية", "bg", ["#070708", "#0b1b33", "#1f2937", "#2b1b2e", "#123326", "#3a2a12", "#4c1d24"])
+    + swRow("فقاعاتي", "mine", PALETTE)
+    + swRow("فقاعاتهم", "other", PALETTE)
+    + swRow("الخلفية", "bg", PALETTE)
+    + swRow("اللون الأساسي", "accent", PALETTE)
+    + swRow("لون الزجاج", "glass", PALETTE)
     + `<div style="margin-top:14px"><label class="f">شفافية الزجاج</label>
         <input id="glassRange" type="range" min="0" max="100" value="${Math.round((1 - (typeof cur.glassA === "number" ? cur.glassA : 0.16) / 0.45) * 100)}" style="width:100%;accent-color:var(--accent)">
         <div class="small" id="glassHint" style="margin-top:6px">${L("كل ما زوّدت، الهيدر وشريط الرسائل والبارات يبقوا شفافين أكتر والخلفية تبان", "Higher = clearer glass, more of your background shows through")}</div></div>`
