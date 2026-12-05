@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z53">
+<meta name="app-build" content="20261205z55">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1190,7 +1190,7 @@ $("#filePick").onchange = async (e) => {
     const url = URL.createObjectURL(blob);
     $("#postPreview").innerHTML = `<img src="${url}" style="width:100%;border-radius:16px;margin-top:8px">`;
   } else if (fileTarget === "chat" || fileTarget === "chatcam") {
-    const url = await uploadImage(blob);
+    const url = await uploadChatImage(blob);
     if (url) await sendMessage(null, url);
   } else if (fileTarget === "sticker") {
     const url = await uploadImage(blob);
@@ -1232,13 +1232,64 @@ async function uploadImage(blob){
   return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
 }
 
+/* ---------- private chat media (bucket chatmedia, path: conversation/uid/name) ---------- */
+var CM_BUCKET = "chatmedia", CM_CACHE = {};
+function cmIs(u){ return typeof u === "string" && u.indexOf("cm:") === 0; }
+function cmRand(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Date.now()) + Math.random().toString(36).slice(2)); }
+function cmSafe(n){ return String(n || "file").replace(/[^A-Za-z0-9._-]/g, "_").slice(-60); }
+async function cmUpload(blobOrFile, name, contentType, prefix){
+  if (!currentConv) return null;
+  var path = currentConv.id + "/" + me.id + "/" + (prefix || "") + Date.now() + "-" + cmRand().slice(0, 8) + "-" + cmSafe(name);
+  var up = await sb.storage.from(CM_BUCKET).upload(path, blobOrFile, { contentType: contentType || "application/octet-stream", upsert: false });
+  if (up.error) return null;
+  return "cm:" + path;
+}
+async function cmSign(u){
+  if (!cmIs(u)) return u;
+  var frag = "", raw = u.slice(3), hi = raw.indexOf("#");
+  if (hi >= 0) { frag = raw.slice(hi); raw = raw.slice(0, hi); }
+  var c = CM_CACHE[raw];
+  if (c && c.exp > Date.now()) return c.url + frag;
+  try {
+    var r = await sb.storage.from(CM_BUCKET).createSignedUrl(raw, 7200);
+    if (r.error || !r.data || !r.data.signedUrl) return null;
+    CM_CACHE[raw] = { url: r.data.signedUrl, exp: Date.now() + 6000000 };
+    return r.data.signedUrl + frag;
+  } catch(e){ return null; }
+}
+(function(){
+  var ATTRS = ["src", "href", "data-src", "data-url"];
+  function fix(el){
+    if (!el || el.nodeType !== 1) return;
+    ATTRS.forEach(function(a){
+      var v = el.getAttribute && el.getAttribute(a);
+      if (cmIs(v)) { if (!el.hasAttribute("data-cm0")) el.setAttribute("data-cm0", v); cmSign(v).then(function(s2){ if (s2 && el.getAttribute(a) === v) el.setAttribute(a, s2); }); }
+    });
+  }
+  function scan(root){
+    if (!root || root.nodeType !== 1) return;
+    fix(root);
+    if (root.querySelectorAll) root.querySelectorAll('[src^="cm:"],[href^="cm:"],[data-src^="cm:"],[data-url^="cm:"]').forEach(fix);
+  }
+  try {
+    new MutationObserver(function(list){
+      list.forEach(function(m){
+        if (m.type === "attributes") fix(m.target);
+        else m.addedNodes.forEach(scan);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS });
+  } catch(e){}
+})();
 async function uploadRaw(file, folder){
   if (file.size > 48 * 1024 * 1024) { toast("الملف أكبر من ٤٨ ميجا"); return null; }
-  var safe = (file.name || "file").replace(/[^A-Za-z0-9._-]/g, "_").slice(-60);
-  var path = folder + "/" + me.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2) + "-" + safe;
-  var up = await sb.storage.from("photos").upload(path, file, { contentType: file.type || "application/octet-stream" });
-  if (up.error) { toast("الملف ما اترفعش، جرب تاني"); return null; }
-  return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+  var u = await cmUpload(file, file.name || "file", file.type || "application/octet-stream", "");
+  if (!u) { toast("الملف ما اترفعش، جرب تاني"); return null; }
+  return u;
+}
+async function uploadChatImage(blob){
+  var u = await cmUpload(blob, "img.jpg", "image/jpeg", "");
+  if (!u) toast("فشل رفع الصورة");
+  return u;
 }
 async function sendVideoFile(f){
   toast("بيرفع الفيديو...");
@@ -1827,8 +1878,10 @@ function wireVoice(b){
       return a;
     }
     if (!btn) return;
-    btn.onclick = function(e){
+    btn.onclick = async function(e){
       e.stopPropagation(); e.preventDefault();
+      var o0 = v.getAttribute("data-cm0");
+      if (o0) { var s0 = await cmSign(o0); if (s0) { if (a && a.paused && a.src !== s0) a = null; v.setAttribute("data-src", s0); } }
       var au = ensure();
       if (VOICE_PLAYER && VOICE_PLAYER.a !== au) stopVoicePlayback();
       if (au.paused) {
@@ -1847,8 +1900,9 @@ function openPhotoViewer(url){
   document.body.appendChild(w);
   w.onclick = function(){ w.remove(); };
 }
-function openExt(url){
+async function openExt(url){
   if (!url) return;
+  if (cmIs(url)) { url = await cmSign(url); if (!url) { toast("الملف مش متاح"); return; } }
   try { if (window.AndroidApp && window.AndroidApp.open) { window.AndroidApp.open(url); return; } } catch(e){}
   window.open(url, "_blank");
 }
@@ -1890,7 +1944,7 @@ function bubbleFor(m, byId){
     im.onclick = function(ev){ ev.stopPropagation(); openPhotoViewer(im.src); };
   });
   b.querySelectorAll(".chatfile").forEach(function(fx){
-    fx.onclick = function(ev){ ev.stopPropagation(); openExt(fx.dataset.url); };
+    fx.onclick = function(ev){ ev.stopPropagation(); openExt(fx.getAttribute("data-cm0") || fx.dataset.url); };
   });
   var qEl = b.querySelector(".quote.jump");
   if (qEl) qEl.onclick = function(ev){ ev.stopPropagation(); jumpToMsg(qEl.dataset.jump); };
@@ -2019,10 +2073,10 @@ async function sendVoice(blob, ms){
   var type = blob.type || "audio/webm";
   var ext = type.indexOf("mp4") > -1 ? "m4a" : (type.indexOf("ogg") > -1 ? "ogg" : "webm");
   var rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Date.now()) + Math.random().toString(36).slice(2));
-  var path = "voice/" + conv + "/" + rnd + "." + ext;
-  var up = await sb.storage.from("photos").upload(path, blob, { contentType: type, upsert: false });
+  var path = conv + "/" + me.id + "/voice-" + rnd + "." + ext;
+  var up = await sb.storage.from(CM_BUCKET).upload(path, blob, { contentType: type, upsert: false });
   if (up.error) { toast("الصوت مش اترفع، جرب تاني"); return; }
-  var url = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+  var url = "cm:" + path;
   var ins = await sb.from("messages").insert({ conversation_id: conv, sender_id: me.id, body: null, audio_url: url, audio_ms: ms, reply_to: rid });
   if (ins.error) { toast("الرسالة مش اتبعتت"); return; }
   if (currentConv && currentConv.id === conv) await renderThread();
@@ -2501,6 +2555,7 @@ function openMsgMenu(m, node){
     else if (a === "delall") {
       if (!(await uiConfirm("تحذف الرسالة للكل؟"))) return;
       const { error } = await sb.rpc("msg_delete_all", { p_id: m.id });
+      if (!error) dmTryRemoveFiles([m.image_url, m.audio_url, m.video_url, m.file_url].filter(cmIs));
       if (error) toast("مش عارف أحذف");
       else { await renderThread(); toast("اتشالت للكل"); }
     } else if (a === "edit") {
@@ -2585,21 +2640,38 @@ async function selDelete(msgs){
   var fail = 0;
   for (var i = 0; i < live.length; i++){
     var m = live[i];
-    if (allMine){ var r = await sb.rpc("msg_delete_all", { p_id: m.id }); if (r.error) fail++; }
+    if (allMine){ var r = await sb.rpc("msg_delete_all", { p_id: m.id }); if (r.error) fail++; else dmTryRemoveFiles([m.image_url, m.audio_url, m.video_url, m.file_url].filter(cmIs)); }
     else hideForMe(m.id);
   }
   exitSelect();
   await renderThread();
   toast(fail ? L("بعض الرسايل محصلتش", "Some messages failed") : (allMine ? L("اتشالت للكل", "Deleted for everyone") : L("اتشالت عندك", "Deleted for you")));
 }
+async function cmForwardFields(m, cid){
+  var out = { image_url: m.image_url || null, audio_url: m.audio_url || null, video_url: m.video_url || null, file_url: m.file_url || null };
+  var keys = ["image_url", "audio_url", "video_url", "file_url"];
+  for (var i = 0; i < keys.length; i++){
+    var u = out[keys[i]];
+    if (!cmIs(u)) continue;
+    var src = u.slice(3).split("#")[0], base = src.split("/").slice(2).join("/").replace(/^voice-/, "").slice(-60) || "file";
+    var dest = cid + "/" + me.id + "/" + (keys[i] === "audio_url" ? "voice-" : "") + Date.now() + "-" + cmRand().slice(0, 8) + "-" + cmSafe(base);
+    var r = await sb.storage.from(CM_BUCKET).copy(src, dest);
+    if (r.error) return null;
+    out[keys[i]] = "cm:" + dest;
+  }
+  return out;
+}
 async function doForwardMany(list, cid){
   list = list.slice().sort(function(a, b){ return new Date(a.created_at) - new Date(b.created_at); });
-  var rows = list.map(function(m){
-    return { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
-      sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null,
-      video_url: m.video_url || null, file_url: m.file_url || null, file_name: m.file_name || null,
-      file_size: m.file_size || null, forwarded: true };
-  });
+  var rows = [];
+  for (var qi = 0; qi < list.length; qi++){
+    var m = list[qi], f = await cmForwardFields(m, cid);
+    if (!f) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
+    rows.push({ conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: f.image_url,
+      sticker: m.sticker || null, audio_url: f.audio_url, audio_ms: m.audio_ms || null,
+      video_url: f.video_url, file_url: f.file_url, file_name: m.file_name || null,
+      file_size: m.file_size || null, forwarded: true });
+  }
   /* one insert per message, in order, so each gets its own timestamp and chat order is stable */
   for (var i = 0; i < rows.length; i++) {
     var r = await sb.from("messages").insert(rows[i]);
@@ -2701,8 +2773,10 @@ function openForwardSheet(m){
   sh.querySelector("#fwdQ").oninput = function(){ paint(this.value.trim()); };
 }
 async function doForward(m, cid){
-  var row = { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
-    sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null, video_url: m.video_url || null, file_url: m.file_url || null, file_name: m.file_name || null, file_size: m.file_size || null, forwarded: true };
+  var f = await cmForwardFields(m, cid);
+  if (!f) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
+  var row = { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: f.image_url,
+    sticker: m.sticker || null, audio_url: f.audio_url, audio_ms: m.audio_ms || null, video_url: f.video_url, file_url: f.file_url, file_name: m.file_name || null, file_size: m.file_size || null, forwarded: true };
   var r = await sb.from("messages").insert(row);
   if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
   toast(L("اتحوّلت", "Forwarded"));
@@ -3001,15 +3075,23 @@ function dmStoragePath(url){
   if (i < 0) return null;
   try { return decodeURIComponent(String(url).slice(i + k.length).split("?")[0]); } catch(e){ return null; }
 }
-/* best effort only: removes the files of my own expired media. The storage bucket may refuse, and nothing here claims it worked. */
+/* best effort only: removes the files of my own media (or voice notes in my chats). The storage bucket may refuse, and nothing here claims it worked. */
 async function dmTryRemoveFiles(urls){
-  var paths = (urls || []).map(dmStoragePath).filter(Boolean);
-  if (!paths.length) return;
-  try {
-    var rr = await sb.storage.from("photos").remove(paths);
-    if (rr && rr.error) console.warn("[disappear] file removal refused:", rr.error.message || rr.error);
-    else if (!rr || !rr.data || rr.data.length < paths.length) console.warn("[disappear] file removal partial:", (rr && rr.data ? rr.data.length : 0) + "/" + paths.length);
-  } catch(e){ console.warn("[disappear] file removal failed:", e && e.message ? e.message : e); }
+  var pub = [], priv = [];
+  (urls || []).forEach(function(u){
+    if (cmIs(u)) priv.push(u.slice(3).split("#")[0]);
+    else { var p = dmStoragePath(u); if (p) pub.push(p); }
+  });
+  async function rm(bucket, paths){
+    if (!paths.length) return;
+    try {
+      var rr = await sb.storage.from(bucket).remove(paths);
+      if (rr && rr.error) console.warn("[disappear] file removal refused:", rr.error.message || rr.error);
+      else if (!rr || !rr.data || rr.data.length < paths.length) console.warn("[disappear] file removal partial:", (rr && rr.data ? rr.data.length : 0) + "/" + paths.length);
+    } catch(e){ console.warn("[disappear] file removal failed:", e && e.message ? e.message : e); }
+  }
+  await rm("photos", pub);
+  await rm(CM_BUCKET, priv);
 }
 var __purging = false;
 async function purgeExpired(){
@@ -5421,7 +5503,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z53";
+var APP_BUILD = "20261205z55";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
