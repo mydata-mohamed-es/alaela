@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z3">
+<meta name="app-build" content="20261205z4">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1176,6 +1176,100 @@ function updateNavUnread(){
   const slot = $("#navUnread");
   if (slot) slot.innerHTML = n ? `<span class="badge" style="position:absolute;top:2px;left:14px">${n > 99 ? "99+" : n}</span>` : "";
 }
+function openFriendSheet(){
+  if (document.getElementById("fsWrap")) return;
+  const w = document.createElement("div");
+  w.id = "fsWrap";
+  w.style.cssText = "position:fixed;inset:0;z-index:520;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px";
+  w.innerHTML = `<div class="glass card" style="width:100%;max-width:420px;margin:0;max-height:88vh;overflow:auto">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <b style="font-size:17px">ابحث عن صديق</b>
+      <button class="btn ghost small" id="fsClose">قفل</button></div>
+    <div class="row" style="gap:8px;margin-top:12px">
+      <button class="btn small" id="fsType" style="flex:1">اكتب كود</button>
+      <button class="btn ghost small" id="fsShow" style="flex:1">اظهر كود</button></div>
+    <div id="fsBody" style="margin-top:14px"></div>
+  </div>`;
+  document.body.appendChild(w);
+  const close = () => w.remove();
+  w.querySelector("#fsClose").onclick = close;
+  w.onclick = (e) => { if (e.target === w) close(); };
+  const body = w.querySelector("#fsBody");
+  function errCode(e){
+    const m = (e && e.message) || "";
+    if (m.indexOf("not found") >= 0) return "مفيش كود بالشكل ده أو خلص، اطلب منه كود جديد";
+    if (m.indexOf("bad code") >= 0) return "الكود مش مظبوط";
+    return "مش عارف أوصلك دلوقتي، جرب تاني";
+  }
+  function showType(){
+    w.querySelector("#fsType").classList.remove("ghost");
+    w.querySelector("#fsShow").classList.add("ghost");
+    body.innerHTML = `<div class="small">اكتب كود صاحبك اللي بعتهولك.</div>
+      <div class="field" style="margin-top:8px"><input id="fsCode" placeholder="مثال: A1B2C3D4" autocapitalize="characters"></div>
+      <div id="fsErr" class="err hidden"></div>
+      <button class="btn blue" id="fsFind" style="width:100%">دوّر</button>
+      <div id="fsOut" style="margin-top:12px"></div>`;
+    w.querySelector("#fsFind").onclick = async function(){
+      const code = (w.querySelector("#fsCode").value || "").trim();
+      showErr("#fsErr", null);
+      w.querySelector("#fsOut").innerHTML = "";
+      if (code.length < 4) return showErr("#fsErr", "اكتب الكود");
+      this.disabled = true;
+      try {
+        const { data, error } = await sb.rpc("lookup_friend_code", { p_code: code });
+        if (error) throw error;
+        const p = Array.isArray(data) ? data[0] : data;
+        if (!p) throw new Error("not found");
+        w.querySelector("#fsOut").innerHTML = `<div class="row" style="align-items:center;gap:10px">
+          <div class="avatar">${p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")}</div>
+          <div style="flex:1"><b>${esc(p.nickname)}</b><div class="small">هو ده اللي عايز تضيفه؟</div></div></div>
+          <button class="btn blue" id="fsAdd" style="width:100%;margin-top:10px">أضف وابعتله رسالة</button>`;
+        w.querySelector("#fsAdd").onclick = async function(){
+          this.disabled = true;
+          try {
+            const r = await sb.rpc("connect_by_code", { p_code: code });
+            if (r.error) throw r.error;
+            const row = Array.isArray(r.data) ? r.data[0] : r.data;
+            close();
+            await loadAll(); await refreshConvs();
+            const c = row && row.cid ? (convs || []).find(function(x){ return x.id === row.cid; }) : null;
+            toast("اتضاف " + (row && row.nickname ? row.nickname : ""));
+            if (c) openConv(c);
+          } catch(e) { this.disabled = false; showErr("#fsErr", errCode(e)); }
+        };
+      } catch(e) {
+        showErr("#fsErr", errCode(e));
+      } finally {
+        const b2 = w.querySelector("#fsFind");
+        if (b2) b2.disabled = false;
+      }
+    };
+  }
+  async function showShow(){
+    w.querySelector("#fsShow").classList.remove("ghost");
+    w.querySelector("#fsType").classList.add("ghost");
+    body.innerHTML = `<div class="small" style="opacity:.7">بيتعمل كود جديد...</div>`;
+    try {
+      const { data, error } = await sb.rpc("new_friend_code");
+      if (error) throw error;
+      const code = data;
+      const share = "كودي في «Sahret El3eila»: " + code;
+      body.innerHTML = `<div class="small">الكود بيتغير كل مرة. ابعت الكود ده لصاحبك وهو يكتبه عند «اكتب كود». بيشتغل مرة واحدة وبيخلص بعد ٢٤ ساعة.</div>
+        <div class="code" style="margin-top:12px;font-size:26px;letter-spacing:3px;text-align:center">${esc(code)}</div>
+        <div class="row" style="gap:8px;margin-top:12px">
+          <button class="btn small" id="fsCopy" style="flex:1">نسخ</button>
+          <a class="btn small ghost" style="flex:1;text-align:center;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(share)}">مشاركة واتساب</a></div>`;
+      w.querySelector("#fsCopy").onclick = function(){
+        navigator.clipboard.writeText(code).then(function(){ toast("اتنسخ"); }).catch(function(){ toast("الكود: " + code); });
+      };
+    } catch(e) {
+      body.innerHTML = `<div class="err">مش عارف أعمل كود دلوقتي، جرب تاني</div>`;
+    }
+  }
+  w.querySelector("#fsType").onclick = showType;
+  w.querySelector("#fsShow").onclick = showShow;
+  showType();
+}
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
   const head = el("div", "row", `<button class="btn small" id="btnNewGroup">+ جروب عائلي</button>`);
@@ -1185,42 +1279,10 @@ function renderChats(){
 
   const find = el("div", "glass card");
   find.style.margin = "0 14px 12px";
-  find.innerHTML = `<b>ابحث عن صديق</b>
-    <div class="small" style="margin-top:6px">ده كودك انت: <b id="myFriendCode" style="letter-spacing:1px">...</b>
-      <button class="btn ghost small" id="btnCopyMyCode" style="padding:2px 8px;margin-inline-start:6px">نسخ</button></div>
-    <div class="small" style="margin-top:6px">ابعت الكود ده لصاحبك، أو اكتب كود صاحبك هنا وهتتوصلوا على طول.</div>
-    <div class="field" style="margin-top:10px"><input id="friendCodeIn" placeholder="اكتب كود صاحبك" autocapitalize="characters"></div>
-    <div id="findErr" class="err hidden"></div>
-    <button class="btn blue" id="btnConnect" style="width:100%">اتوصل</button>`;
+  find.innerHTML = `<button class="btn ghost" id="btnFindFriend" style="width:100%">🔎 ابحث عن صديق</button>`;
   box.appendChild(find);
-  sb.rpc("my_code").then(function(r){ if (r && r.data) { const s = document.getElementById("myFriendCode"); if (s) s.textContent = r.data; } }).catch(function(){});
-  $("#btnCopyMyCode").onclick = function(){
-    const el2 = document.getElementById("myFriendCode");
-    const v = el2 ? el2.textContent : "";
-    navigator.clipboard.writeText(v).then(function(){ toast("اتنسخ"); }).catch(function(){ toast("الكود: " + v); });
-  };
-  $("#btnConnect").onclick = async function(){
-    const code = ($("#friendCodeIn").value || "").trim();
-    showErr("#findErr", null);
-    if (code.length < 4) return showErr("#findErr", "اكتب كود صحيح");
-    this.disabled = true;
-    try {
-      const { data, error } = await sb.rpc("connect_by_code", { p_code: code });
-      if (error) throw error;
-      const row = Array.isArray(data) ? data[0] : data;
-      $("#friendCodeIn").value = "";
-      await loadAll(); await refreshConvs();
-      const c = row && row.cid ? (convs || []).find(function(x){ return x.id === row.cid; }) : null;
-      toast(row && row.nickname ? ("اتوصلتوا بـ " + row.nickname) : "اتوصلتوا");
-      if (c) openConv(c);
-    } catch(e) {
-      const m = (e && e.message) || "";
-      showErr("#findErr", m.indexOf("self") >= 0 ? "ده كودك انت، ابعت الكود لصاحبك وهو اللي يكتبه"
-        : m.indexOf("not found") >= 0 ? "مفيش حد بالكود ده، اتأكد منه"
-        : m.indexOf("bad code") >= 0 ? "الكود مش مظبوط"
-        : "مش عارف أوصلك دلوقتي، جرب تاني");
-    } finally { this.disabled = false; }
-  };
+  $("#btnFindFriend").onclick = openFriendSheet;
+
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
   if (archivedList.length) {
     const ar = el("div", "archrow");
