@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z55">
+<meta name="app-build" content="20261205z56">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -135,7 +135,7 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 .bubble.mine{align-self:flex-end;background:#ededee;color:#0d0d0e;border-color:rgba(255,255,255,.9)}
 .bubble .who{font-size:11px;opacity:.7;margin-bottom:3px}
 .bubble img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
-.bubble img.chatvid{max-width:220px;max-height:200px;border-radius:12px;display:block;background:#000}
+.bubble img.chatvid,.bubble video.chatvid{max-width:220px;max-height:200px;border-radius:12px;display:block;background:#000}
 .vidwrap{position:relative;display:inline-block;line-height:0}
 .vidplay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;border:0;background:rgba(8,12,18,.62);color:#fff;font-size:20px;line-height:52px;text-align:center;cursor:pointer;padding:0;padding-inline-start:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .vidwrap.playing .vidplay{display:none}
@@ -5503,7 +5503,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z55";
+var APP_BUILD = "20261205z56";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
