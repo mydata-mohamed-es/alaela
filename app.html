@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205v">
+<meta name="app-build" content="20261205w">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -647,7 +647,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205v"></script>
+<script src="supabase.js?v=20261205w"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -2788,14 +2788,14 @@ async function flipCam(){
     var nt = await openCamTrack(cons);
     if (!nt) continue;
     var nid = camTrackId(nt), nface = camFacing(nt);
-    // same physical camera? then this candidate did not switch anything
-    if ((oldId && nid && nid === oldId) || (!nid && nface && nface === curFacing && !before)) {
-      stopTrack(nt); continue;
-    }
-    if (before) {
+    var clearlyOther = (oldId && nid && nid !== oldId) || (curFacing && nface && nface !== curFacing);
+    var clearlySame = (oldId && nid && nid === oldId);
+    if (clearlySame) { stopTrack(nt); continue; }
+    if (!clearlyOther && before) {
+      // no usable id: decide by the picture itself
       var after = await grabFrame(new MediaStream([nt]));
       var diff = frameDiff(before, after);
-      if (diff >= 0 && diff < 8) { stopTrack(nt); continue; }   // identical picture: same camera
+      if (diff >= 0 && diff < 8) { stopTrack(nt); continue; }
     }
     picked = { track: nt, id: nid, facing: nface };
     break;
@@ -3159,7 +3159,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205v";
+var APP_BUILD = "20261205w";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
