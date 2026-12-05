@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z9">
+<meta name="app-build" content="20261205z10">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2411,8 +2411,31 @@ function openBgEditor(srcUrl, blob){
     toast(L("الخلفية اتظبطت", "Background applied"));
   };
 }
+function rgbOf(h){
+  try {
+    var x = String(h || "").replace("#", "");
+    if (x.length === 3) x = x[0]+x[0]+x[1]+x[1]+x[2]+x[2];
+    var r = parseInt(x.substr(0,2),16), g = parseInt(x.substr(2,4),16), b = parseInt(x.substr(4,6),16);
+    if ([r,g,b].some(function(v){ return isNaN(v); })) return [82,133,250];
+    return [r,g,b];
+  } catch(e){ return [82,133,250]; }
+}
+function quietOf(hex, bgHex){
+  var a = rgbOf(hex), b = rgbOf(bgHex || "#0b0e14");
+  var k = 0.30;
+  var out = a.map(function(v, i){ return Math.round(b[i] * (1 - k) + v * k); });
+  return "#" + out.map(function(v){ return ("0" + v.toString(16)).slice(-2); }).join("");
+}
 function applyTheme(t){
   var m = Object.assign({}, THEME_DEF, t || {});
+  var base = m.color || m.mine || m.accent || THEME_DEF.accent;
+  m.color = base;
+  m.mine = base;
+  m.accent = base;
+  m.glass = base;
+  m.mineInk = isLightHex(base) ? "#101014" : "#ffffff";
+  m.other = quietOf(base, m.bg);
+  m.otherInk = isLightHex(m.other) ? "#101014" : "#eef3fb";
   var r = document.documentElement.style;
   r.setProperty("--my-bubble", m.mine);
   r.setProperty("--my-ink", m.mineInk);
@@ -2512,14 +2535,12 @@ function renderMe(){
   const bme = c.querySelector("#btnMoreEmoji");
   if (bme) bme.onclick = () => openEmojiPanel("profile");
   const cur = Object.assign({}, THEME_DEF, myProfile.theme || {});
+  cur.color = cur.color || cur.mine || cur.accent;
   const swRow = (label, key, list) => { const c0 = String(cur[key] || "").toLowerCase(); if (c0 && !list.some(x => x.toLowerCase() === c0)) list = [cur[key]].concat(list); return `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`; };
   const th = el("div", "glass card");
   th.innerHTML = `<b>المظهر</b><div class="small" style="margin-top:6px">ألوان الشات والخلفية بتاعتك انت بس، وبتتحفظ مع حسابك.</div>`
-    + swRow("فقاعاتي", "mine", ["#5f8ffb", "#e11d48", "#16a34a", "#f97316", "#7c3aed", "#0ea5e9", "#eab308", "#111827"])
-    + swRow("فقاعاتهم", "other", ["#222b38", "#e5e7eb", "#fde68a", "#bbf7d0", "#c7d2fe", "#fecdd3"])
+    + swRow("لون التطبيق", "color", ["#5285fa", "#16a34a", "#f97316", "#e11d48", "#7c3aed", "#0ea5e9", "#eab308", "#14b8a6"])
     + swRow("الخلفية", "bg", ["#070708", "#0b1b33", "#1f2937", "#2b1b2e", "#123326", "#3a2a12", "#4c1d24"])
-    + swRow("اللون الأساسي", "accent", ["#5285fa", "#16a34a", "#f97316", "#e11d48", "#7c3aed", "#0ea5e9", "#eab308"])
-    + swRow("لون الزجاج", "glass", ["#5285fa", "#16a34a", "#e11d48", "#7c3aed", "#0ea5e9", "#f59e0b", "#94a3b8", "#0b0b0c", "#f8fafc"])
     + `<div style="margin-top:14px"><label class="f">شفافية الزجاج</label>
         <input id="glassRange" type="range" min="0" max="100" value="${Math.round((1 - (typeof cur.glassA === "number" ? cur.glassA : 0.16) / 0.45) * 100)}" style="width:100%;accent-color:var(--accent)">
         <div class="small" id="glassHint" style="margin-top:6px">${L("كل ما زوّدت، الهيدر وشريط الرسائل والبارات يبقوا شفافين أكتر والخلفية تبان", "Higher = clearer glass, more of your background shows through")}</div></div>`
@@ -2531,8 +2552,6 @@ function renderMe(){
   th.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
     const key = b.dataset.theme, col = b.dataset.color, patch = {};
     patch[key] = col;
-    if (key === "mine") patch.mineInk = isLightHex(col) ? "#101014" : "#ffffff";
-    if (key === "other") patch.otherInk = isLightHex(col) ? "#101014" : "#ffffff";
     saveTheme(patch);
     renderMe();
   });
