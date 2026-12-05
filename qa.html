@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z54">
+<meta name="app-build" content="20261205z55">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1263,7 +1263,7 @@ async function cmSign(u){
     if (!el || el.nodeType !== 1) return;
     ATTRS.forEach(function(a){
       var v = el.getAttribute && el.getAttribute(a);
-      if (cmIs(v)) cmSign(v).then(function(s2){ if (s2 && el.getAttribute(a) === v) el.setAttribute(a, s2); });
+      if (cmIs(v)) { if (!el.hasAttribute("data-cm0")) el.setAttribute("data-cm0", v); cmSign(v).then(function(s2){ if (s2 && el.getAttribute(a) === v) el.setAttribute(a, s2); }); }
     });
   }
   function scan(root){
@@ -1878,8 +1878,10 @@ function wireVoice(b){
       return a;
     }
     if (!btn) return;
-    btn.onclick = function(e){
+    btn.onclick = async function(e){
       e.stopPropagation(); e.preventDefault();
+      var o0 = v.getAttribute("data-cm0");
+      if (o0) { var s0 = await cmSign(o0); if (s0) { if (a && a.paused && a.src !== s0) a = null; v.setAttribute("data-src", s0); } }
       var au = ensure();
       if (VOICE_PLAYER && VOICE_PLAYER.a !== au) stopVoicePlayback();
       if (au.paused) {
@@ -1942,7 +1944,7 @@ function bubbleFor(m, byId){
     im.onclick = function(ev){ ev.stopPropagation(); openPhotoViewer(im.src); };
   });
   b.querySelectorAll(".chatfile").forEach(function(fx){
-    fx.onclick = function(ev){ ev.stopPropagation(); openExt(fx.dataset.url); };
+    fx.onclick = function(ev){ ev.stopPropagation(); openExt(fx.getAttribute("data-cm0") || fx.dataset.url); };
   });
   var qEl = b.querySelector(".quote.jump");
   if (qEl) qEl.onclick = function(ev){ ev.stopPropagation(); jumpToMsg(qEl.dataset.jump); };
@@ -5501,7 +5503,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z54";
+var APP_BUILD = "20261205z55";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
