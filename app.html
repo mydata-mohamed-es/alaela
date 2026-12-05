@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205m">
+<meta name="app-build" content="20261205n">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -334,7 +334,8 @@ body{
 #chatsView .conv.stuck{z-index:1;background:linear-gradient(180deg,rgba(19,24,33,.985),rgba(12,16,22,.985));box-shadow:0 14px 30px rgba(0,0,0,.5);border-bottom-color:transparent}
 /* while the list is moving, rows go solid so each one hides the row it rides over */
 #chatsView.stack .conv{background:linear-gradient(180deg,rgba(19,24,33,.985),rgba(12,16,22,.985))}
-#chatsView.stack .conv:before{opacity:.45}
+#chatsView.stack .conv:before{opacity:0}
+#chatsView .conv.stuck:before{opacity:0}
 .conv:active{background:rgba(82,133,250,.12)}
 .conv .t b{color:#f4f7fc}
 .bubble{
@@ -646,7 +647,7 @@ body{
 <div id="toast"></div>
 <input type="file" id="filePick" accept="image/*" class="hidden">
 
-<script src="supabase.js?v=20261205m"></script>
+<script src="supabase.js?v=20261205n"></script>
 <script>
 "use strict";
 const SUPA_URL = "https://hvxdjqogujvlxledlvfm.supabase.co";
@@ -3075,7 +3076,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205m";
+var APP_BUILD = "20261205n";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
