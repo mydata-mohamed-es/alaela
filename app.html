@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z32">
+<meta name="app-build" content="20261205z33">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -921,6 +921,7 @@ async function bootAfterLogin(){
   var user = null;
   try { var u = await sb.auth.getUser(); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
   if (!user) { var s = await getSessionRetry(2); user = s ? s.user : null; }
+  var hadSession = !!user;
   me = user;
   if (!me) {
     var cp0 = cachedProfile();
@@ -935,6 +936,10 @@ async function bootAfterLogin(){
       if (cp1 && cp1.id === me.id) { myProfile = cp1; }
       else { showAuth(); return; }
     } else if (!res || !res.data) {
+      if (!hadSession) {
+        try { localStorage.removeItem("sahra_profile"); } catch(e){}
+        showAuth(); return;
+      }
       $("#authScreen").classList.add("hidden"); $("#joinScreen").classList.remove("hidden"); $("#mainScreen").classList.add("hidden");
       return;
     } else { myProfile = res.data; cacheProfile(res.data); }
@@ -994,6 +999,7 @@ async function loadAllInner(){
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
+  loadUnreadCounts();
 }
 function convTitle(c){
   if (c.kind === "group") return c.title || "جروب";
@@ -1221,8 +1227,22 @@ window.addEventListener("offline", () => { if (currentConv) renderThread(); });
 
 /* ---------- chats ---------- */
 function readMark(id){ return localStorage.getItem("read:" + id) || "1970-01-01T00:00:00Z"; }
-function markRead(id){ localStorage.setItem("read:" + id, new Date().toISOString()); updateNavUnread(); }
+function markRead(id){ localStorage.setItem("read:" + id, new Date().toISOString()); if (UNREAD && UNREAD[id]) { UNREAD[id] = 0; } updateNavUnread(); }
+var UNREAD = null;
+async function loadUnreadCounts(){
+  try {
+    const r = await sb.rpc("unread_counts");
+    if (r && !r.error && r.data) {
+      const m = {};
+      r.data.forEach(function(x){ m[x.conversation_id] = Number(x.n) || 0; });
+      UNREAD = m;
+    }
+  } catch(e){}
+  updateNavUnread();
+  try { renderChats(); } catch(e){}
+}
 function unreadCount(c){
+  if (UNREAD && typeof UNREAD[c.id] === "number") return UNREAD[c.id];
   const mark = readMark(c.id);
   return (window._msgs || []).filter(m => m.conversation_id === c.id && m.sender_id !== me.id && m.created_at > mark).length;
 }
@@ -2581,6 +2601,8 @@ function renderGCall(){
     clearInterval(gcallTick); gcallTick = null;
     [].slice.call(document.querySelectorAll("[id^=gcTile-]")).forEach(function(e){ try { e.remove(); } catch(err){} });
     [].slice.call(document.querySelectorAll("audio[id^=gcAudio-]")).forEach(function(e){ try { e.remove(); } catch(err){} });
+    clearInterval(window._gcMiniTick); window._gcMiniTick = null;
+    try { var fl2 = document.getElementById("callFloat"); if (fl2) { fl2.classList.add("hidden"); fl2.onclick = null; } } catch(err){}
     return;
   }
   if (!w) {
@@ -2610,7 +2632,7 @@ function renderGCall(){
       if (lv) lv.style.opacity = GCALL.camOff ? "0.25" : "1";
       renderGCall();
     };
-    w.querySelector("#gcMin").onclick = function(){ try { w.style.display = "none"; } catch(e){} };
+    w.querySelector("#gcMin").onclick = function(){ minimizeGCall(); };
   }
   var head = document.getElementById("gcHead"); if (head) head.textContent = GCALL.video ? "مكالمة فيديو جماعية" : "مكالمة جماعية";
   var ttl = document.getElementById("gcTitle"); if (ttl) ttl.textContent = (currentConv && convTitle(currentConv)) || "الجروب";
@@ -2803,6 +2825,11 @@ async function endGroupCall(notify){
   });
   try { if (g.local) g.local.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
   if (g.chan) { try { sb.removeChannel(g.chan); } catch(e){} }
+  clearInterval(window._gcMiniTick); window._gcMiniTick = null;
+  try {
+    var fl = document.getElementById("callFloat"); if (fl) { fl.classList.add("hidden"); fl.onclick = null; }
+    var ce = document.getElementById("cfEnd"); if (ce) ce.onclick = null;
+  } catch(e){}
   callAudio(false);
   renderGCall();
   try { await sb.from("calls").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", g.id).eq("caller", me.id); } catch(e){}
@@ -3813,6 +3840,8 @@ function subscribe(){
       }
       if (currentConv && !$("#threadView").classList.contains("hidden")) { markRead(currentConv.id); await renderThread(); }
       await refreshConvs();
+      if (UNREAD) { if (m && m.conversation_id) { if (m.sender_id !== me.id) UNREAD[m.conversation_id] = (UNREAD[m.conversation_id] || 0) + 1; } }
+      setTimeout(function(){ loadUnreadCounts(); }, 600);
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, async () => {
       if (currentConv && !$("#threadView").classList.contains("hidden")) await renderThread();
@@ -4501,6 +4530,34 @@ window.alaelaToken = async function(t){
     if (typeof endCall === "function") { try { endCall("hangup"); } catch(err){} }
   });
 })();
+function minimizeGCall(){
+  if (!GCALL) return;
+  var w = document.getElementById("gcallScreen"); if (w) w.style.display = "none";
+  var f = document.getElementById("callFloat"); if (!f) return;
+  GCALL.mini = true;
+  f.classList.remove("hidden");
+  var n = document.getElementById("cfName"); if (n) n.textContent = GCALL.video ? "مكالمة فيديو جماعية" : "مكالمة جماعية";
+  var t = document.getElementById("cfTime");
+  if (t) t.textContent = GCALL.startedAt ? fmtDur(Math.floor((Date.now() - GCALL.startedAt) / 1000)) : "بيوصل...";
+  f.onclick = restoreGCall;
+  var e = document.getElementById("cfEnd");
+  if (e) e.onclick = function(ev){ try { ev.stopPropagation(); } catch(x){} endGroupCall(true); };
+  clearInterval(window._gcMiniTick);
+  window._gcMiniTick = setInterval(function(){
+    if (!GCALL || !GCALL.mini) { clearInterval(window._gcMiniTick); window._gcMiniTick = null; return; }
+    var tt = document.getElementById("cfTime");
+    if (tt) tt.textContent = GCALL.startedAt ? fmtDur(Math.floor((Date.now() - GCALL.startedAt) / 1000)) : "بيوصل...";
+  }, 1000);
+}
+function restoreGCall(){
+  if (!GCALL) return;
+  GCALL.mini = false;
+  clearInterval(window._gcMiniTick); window._gcMiniTick = null;
+  var w = document.getElementById("gcallScreen"); if (w) w.style.display = "flex";
+  var f = document.getElementById("callFloat"); if (f) { f.classList.add("hidden"); f.onclick = null; }
+  var e = document.getElementById("cfEnd"); if (e) e.onclick = null;
+  renderGCall();
+}
 window.alaelaBack = function(){
   try {
     var g = function(id){ return document.getElementById(id); };
@@ -4513,7 +4570,7 @@ window.alaelaBack = function(){
     if (g("peerInfo")) { g("peerInfo").remove(); return true; }
     if (g("storyView")) { g("storyView").remove(); return true; }
     if (g("stCompose")) { g("stCompose").remove(); return true; }
-    if (typeof GCALL !== "undefined" && GCALL) { endGroupCall(true); return true; }
+    if (typeof GCALL !== "undefined" && GCALL) { if (GCALL.mini) restoreGCall(); else minimizeGCall(); return true; }
     if (g("starsWrap")) { closeStars(); return true; }
     if (g("stickerPick")) { closeStickerPicker(); return true; }
     if (g("emojiPanel")) { closeEmojiPanel(); return true; }
@@ -4696,7 +4753,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261205z32";
+var APP_BUILD = "20261205z33";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
