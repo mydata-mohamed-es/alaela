@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z11">
+<meta name="app-build" content="20261205z12">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -540,6 +540,29 @@ body{
 #ptr.done{animation:none;opacity:0}
 @keyframes ptrSpin{from{transform:translate(-50%,6px) scale(1) rotate(0)}to{transform:translate(-50%,6px) scale(1) rotate(360deg)}}
 #ptr .ptr-in{display:grid;place-items:center;line-height:1}
+
+/* ===== v3.1 batch1: forward, search, pin, mute, jump ===== */
+.quote.jump{cursor:pointer}
+.quote.jump:active{opacity:.65}
+@keyframes msgFlash{0%{box-shadow:0 0 0 0 rgba(82,133,250,.9)}100%{box-shadow:0 0 0 14px rgba(82,133,250,0)}}
+.bubble.flash{animation:msgFlash .9s ease-out 2}
+.fwdchip{display:inline-block;font-size:10px;color:#92eeff;background:rgba(146,238,255,.12);border:1px solid rgba(146,238,255,.26);padding:2px 7px;border-radius:9px;margin-bottom:4px}
+.bubble.mine .fwdchip{color:#2c5fd0;background:rgba(82,133,250,.12);border-color:rgba(82,133,250,.3)}
+.conv .pinmark{font-size:10px;margin-inline-start:5px}
+.conv .mutemark{font-size:11px;margin-inline-end:3px}
+.conv.pinned{background:linear-gradient(90deg,rgba(82,133,250,.11),rgba(82,133,250,0))}
+#searchWrap{position:fixed;inset:0;z-index:68;background:rgba(6,9,14,.78);backdrop-filter:blur(16px);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px 12px}
+#searchWrap .sw-head{display:flex;gap:8px;align-items:center}
+#searchWrap input{flex:1;background:rgba(255,255,255,.09);border:1px solid rgba(146,238,255,.22);border-radius:14px;color:#e9eef6;padding:11px 14px;font-family:inherit;font-size:15px;outline:none}
+#searchWrap .sw-body{margin-top:10px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.swres{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.swres b{font-size:12px;color:#92eeff;font-weight:600}
+.swres span{font-size:14px;color:#eef3f9;line-height:1.45}
+.swres i{font-size:10.5px;opacity:.55;font-style:normal}
+.swres mark{background:rgba(82,133,250,.4);color:#fff;border-radius:4px}
+#searchWrap .sw-empty{opacity:.62;text-align:center;padding:26px;font-size:13.5px}
+.fwdrow:active{background:rgba(82,133,250,.22)!important}
+
 </style>
 </head>
 <body>
@@ -599,6 +622,7 @@ body{
       <button class="iconbtn hidden" id="btnBack" title="رجوع">→</button>
       <button class="iconbtn hidden" id="btnCallVoice" title="مكالمة صوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
       <button class="iconbtn hidden" id="btnCallVideo" title="مكالمة فيديو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/></svg></button>
+      <button class="iconbtn hidden" id="btnChatSearch" title="بحث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.5 15.5 20.5 20.5"/></svg></button>
       <button class="iconbtn" id="btnRefresh" title="تحديث">↻</button>
     </header>
     <div id="views">
@@ -943,6 +967,7 @@ async function loadAll(){
   ]);
   profiles = p.data || []; convs = c.data || []; window._msgs = m.data || []; posts = f.data || [];
   await loadPresence();
+  await loadHidden();
   renderFeed(); renderChats(); renderMembers(); renderMe();
   nativeSession(); registerPushToken(); nativeStart();
   sendReceipts(); flushQueue();
@@ -1301,6 +1326,10 @@ function renderChats(){
   });
   if (!base.length) { box.appendChild(el("div", "empty", archivedOnly ? L("مفيش محادثات مؤرشفة", "No archived chats") : L("مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.", "No chats yet.<br>Open the family page and start talking."))); updateNavUnread(); return; }
   const sorted = base.slice().sort((a,b) => {
+    const pa = (PREFS[a.id] || {}).pinned_at, pb = (PREFS[b.id] || {}).pinned_at;
+    if (pa && !pb) return -1;
+    if (!pa && pb) return 1;
+    if (pa && pb && pa !== pb) return new Date(pb) - new Date(pa);
     const la = lastMsg(a), lb = lastMsg(b);
     return new Date(lb ? lb.created_at : b.created_at) - new Date(la ? la.created_at : a.created_at);
   });
@@ -1313,8 +1342,10 @@ function renderChats(){
     const node = el("div", "conv");
     const title = convTitle(c);
     const av = c.kind === "group" ? (c.photo_url ? '<img src="' + esc(c.photo_url) + '" alt="">' : "👥") : avHTML(profOf(callPeerId(c)));
+    const rp = PREFS[c.id] || {};
+    if (rp.pinned_at) node.classList.add("pinned");
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}</b><span>${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : "📷 صورة")) : "ابدأ الكلام")}</span></div>
+      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(m.body || (m.audio_url ? "🎤 رسالة صوتية" : (m.forwarded ? "📨 رسالة محوّلة" : "📷 صورة"))) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     attachLongPress(node, () => openRowMenu(c));
@@ -1474,8 +1505,26 @@ function reactionsHTML(mid){
   }).join('') + '</div>';
 }
 const DKEY = "alaela:delme";
-function hiddenForMe(){ try { return JSON.parse(localStorage.getItem(DKEY) || "[]"); } catch(e){ return []; } }
-function hideForMe(id){ const h = hiddenForMe(); if (!h.includes(id)) { h.push(id); localStorage.setItem(DKEY, JSON.stringify(h)); } }
+var HIDDEN = null;
+function localHidden(){ try { return JSON.parse(localStorage.getItem(DKEY) || "[]"); } catch(e){ return []; } }
+function hiddenForMe(){ return HIDDEN || localHidden(); }
+async function loadHidden(){
+  var loc = localHidden();
+  HIDDEN = loc.slice();
+  try {
+    var r = await sb.from("msg_hides").select("message_id");
+    var srv = ((r && r.data) || []).map(function(x){ return x.message_id; });
+    srv.forEach(function(id){ if (HIDDEN.indexOf(id) < 0) HIDDEN.push(id); });
+    var missing = loc.filter(function(id){ return srv.indexOf(id) < 0; });
+    if (missing.length) { try { await sb.from("msg_hides").upsert(missing.map(function(id){ return { user_id: me.id, message_id: id }; }), { onConflict: "user_id,message_id" }); } catch(e){} }
+  } catch(e){}
+}
+function hideForMe(id){
+  if (!HIDDEN) HIDDEN = localHidden();
+  if (HIDDEN.indexOf(id) < 0) HIDDEN.push(id);
+  try { localStorage.setItem(DKEY, JSON.stringify(HIDDEN)); } catch(e){}
+  try { sb.from("msg_hides").upsert({ user_id: me.id, message_id: id }, { onConflict: "user_id,message_id" }).then(function(){}, function(){}); } catch(e){}
+}
 
 function fmtRec(sec){ sec = Math.max(0, Math.round(sec||0)); var m = Math.floor(sec/60), x = sec % 60; return m + ":" + (x < 10 ? "0" : "") + x; }
 function audioHTML(m){
@@ -1539,7 +1588,7 @@ function bubbleFor(m, byId){
   if (m.reply_to && byId[m.reply_to]) {
     const qm = byId[m.reply_to];
     const qt = qm.deleted_at ? "رسالة اتمسحت" : (qm.body || (qm.audio_url ? "🎤 رسالة صوتية" : "📷 صورة"));
-    quote = `<div class="quote"><b>${esc(profOf(qm.sender_id).nickname)}</b><span>${esc(qt).slice(0, 90)}</span></div>`;
+    quote = `<div class="quote jump" data-jump="${esc(qm.id)}"><b>${esc(profOf(qm.sender_id).nickname)}</b><span>${esc(qt).slice(0, 90)}</span></div>`;
   }
   const isSticker = !m.deleted_at && !!m.sticker;
   if (isSticker) b.classList.add("stick");
@@ -1548,13 +1597,16 @@ function bubbleFor(m, byId){
   const img = (!m.deleted_at && m.image_url) ? `<img class="chatimg" src="${esc(m.image_url)}">` : "";
   const aud = (!m.deleted_at && m.audio_url) ? audioHTML(m) : "";
   const edited = (!m.deleted_at && m.edited_at) ? ' <span class="edited">معدلة</span>' : "";
-  b.innerHTML = who + quote + bodyTxt + img + aud +
+  const fwd = (!m.deleted_at && m.forwarded) ? '<span class="fwdchip">↗ محوّلة</span>' : "";
+  b.innerHTML = who + fwd + quote + bodyTxt + img + aud +
     `<div class="stamp">${new Date(m.created_at).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}${edited}${mine ? tickFor(m) : ""}</div>` +
     reactionsHTML(m.id);
   wireVoice(b);
   b.querySelectorAll("img.chatimg").forEach(function(im){
     im.onclick = function(ev){ ev.stopPropagation(); openPhotoViewer(im.src); };
   });
+  var qEl = b.querySelector(".quote.jump");
+  if (qEl) qEl.onclick = function(ev){ ev.stopPropagation(); jumpToMsg(qEl.dataset.jump); };
   if (!m._queued) {
     let tmr = null;
     const start = () => { clearTimeout(tmr); tmr = setTimeout(() => openMsgMenu(m), 450); };
@@ -1842,6 +1894,8 @@ function openRowMenu(c) {
   ov.id = 'rowMenu';
   var sheet = el('div', 'sheet');
   sheet.innerHTML = '<b>' + esc(convTitle(c)) + '</b>'
+    + '<button data-a="pin">' + (pref.pinned_at ? L('إلغاء التثبيت', 'Unpin') : L('تثبيت المحادثة', 'Pin chat')) + '</button>'
+    + '<button data-a="mute">' + (pref.muted ? L('إلغاء الكتم', 'Unmute') : L('كتم الإشعارات', 'Mute')) + '</button>'
     + '<button data-a="archive">' + (pref.archived ? L('إلغاء الأرشفة', 'Unarchive') : L('أرشفة', 'Archive')) + '</button>'
     + '<button data-a="clear">' + L('مسح الرسايل', 'Clear messages') + '</button>'
     + '<button data-a="delete" class="danger">' + L('حذف الشات', 'Delete chat') + '</button>'
@@ -1854,6 +1908,18 @@ function openRowMenu(c) {
       var a = b.dataset.a;
       closeRowMenu();
       if (a === 'cancel') return;
+      if (a === 'pin') {
+        await setConvPref(c.id, { pinned_at: pref.pinned_at ? null : new Date().toISOString() });
+        toast(pref.pinned_at ? L('اتشال التثبيت', 'Unpinned') : L('اتثبتت فوق', 'Pinned'));
+        renderChats();
+        return;
+      }
+      if (a === 'mute') {
+        await setConvPref(c.id, { muted: !pref.muted });
+        toast(pref.muted ? L('الكتم اتشال', 'Unmuted') : L('اتكتمت', 'Muted'));
+        renderChats();
+        return;
+      }
       if (a === 'archive') {
         await setConvPref(c.id, { archived: !pref.archived });
         toast(pref.archived ? L('رجع للشات', 'Moved back') : L('اتأرشف', 'Archived'));
@@ -2037,6 +2103,7 @@ function openMsgMenu(m){
       <button data-a="reply">رد</button>
       ${mine && !m.deleted_at ? '<button data-a="edit">تعديل</button>' : ""}
       ${m.body && !m.deleted_at ? '<button data-a="copy">نسخ</button>' : ""}
+      ${!m.deleted_at ? '<button data-a="fwd">تحويل</button>' : ""}
       <button data-a="delme">حذف عندي</button>
       ${mine && !m.deleted_at ? '<button data-a="delall" class="danger">حذف للكل</button>' : ""}
     </div>`;
@@ -2049,6 +2116,7 @@ function openMsgMenu(m){
     const a = b.dataset.a; closeMsgMenu();
     if (a === "reply") { replyTo = m; renderReplyBar(); const i = $("#chatInput"); if (i) i.focus(); }
     else if (a === "copy") { try { await navigator.clipboard.writeText(m.body || ""); toast("اتنسخ"); } catch(e){ toast("مش عارف أنسخ"); } }
+    else if (a === "fwd") { openForwardSheet(m); }
     else if (a === "delme") { hideForMe(m.id); await renderThread(); toast("اتشالت عندك"); }
     else if (a === "delall") {
       if (!(await uiConfirm("تحذف الرسالة للكل؟"))) return;
@@ -2075,6 +2143,114 @@ async function toggleReaction(mid, emoji){
   }
   await reloadReactions(threadMsgs);
   await renderThread();
+}
+/* ===== batch1: jump, forward, search ===== */
+function jumpToMsg(id){
+  var box = $("#msgs"); if (!box) return;
+  var node = box.querySelector('[data-id="' + id + '"]');
+  if (!node) { toast(L("الرسالة دي مش محمّلة هنا", "That message is not loaded here")); return; }
+  node.scrollIntoView({ block: "center", behavior: "smooth" });
+  node.classList.remove("flash"); void node.offsetWidth; node.classList.add("flash");
+  setTimeout(function(){ node.classList.remove("flash"); }, 2200);
+}
+function openForwardSheet(m){
+  var ov = el("div", ""); ov.id = "fwdSheet";
+  ov.style.cssText = "position:fixed;inset:0;z-index:69;background:rgba(6,9,14,.68);backdrop-filter:blur(10px);display:flex;flex-direction:column;justify-content:flex-end";
+  var sh = el("div", "sheet");
+  sh.style.cssText = "background:rgba(20,23,30,.98);border-radius:20px 20px 0 0;padding:12px 12px calc(16px + env(safe-area-inset-bottom));max-height:74vh;display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.14)";
+  sh.innerHTML = '<b style="font-size:15px;padding:2px 4px">' + L("تحويل الرسالة لـ", "Forward to") + '</b>'
+    + '<input id="fwdQ" placeholder="' + L("دوّر على شات", "Find a chat") + '" style="background:rgba(255,255,255,.08);border:1px solid rgba(146,238,255,.2);border-radius:12px;color:#e9eef6;padding:9px 12px;font-family:inherit;font-size:14px;outline:none">'
+    + '<div id="fwdList" style="overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>'
+    + '<button class="btn ghost" id="fwdCancel">' + L("إلغاء", "Cancel") + '</button>';
+  ov.appendChild(sh); document.body.appendChild(ov);
+  ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+  sh.querySelector("#fwdCancel").onclick = function(){ ov.remove(); };
+  function paint(q){
+    var box = sh.querySelector("#fwdList");
+    var items = (convs || []).map(function(c){ return { c: c, t: convTitle(c) }; }).filter(function(x){ return !q || x.t.indexOf(q) >= 0; });
+    if (!items.length) { box.innerHTML = '<div style="opacity:.6;padding:16px;text-align:center;font-size:13px">' + L("مفيش شات بالاسم ده", "No chat by that name") + '</div>'; return; }
+    box.innerHTML = items.map(function(x){
+      var av2 = x.c.kind === "group" ? (x.c.photo_url ? '<img src="' + esc(x.c.photo_url) + '" alt="">' : "👥") : avHTML(profOf(callPeerId(x.c)));
+      return '<div class="fwdrow" data-cid="' + esc(x.c.id) + '" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
+        + '<div class="avatar" style="width:34px;height:34px;font-size:15px">' + av2 + '</div>'
+        + '<b style="flex:1;font-size:14.5px;font-weight:600">' + esc(x.t) + '</b><span style="opacity:.45">↗</span></div>';
+    }).join("");
+    box.querySelectorAll("[data-cid]").forEach(function(r){
+      r.onclick = function(){ var cid = r.dataset.cid; ov.remove(); doForward(m, cid); };
+    });
+  }
+  paint("");
+  sh.querySelector("#fwdQ").oninput = function(){ paint(this.value.trim()); };
+}
+async function doForward(m, cid){
+  var row = { conversation_id: cid, sender_id: me.id, body: m.body || null, image_url: m.image_url || null,
+    sticker: m.sticker || null, audio_url: m.audio_url || null, audio_ms: m.audio_ms || null, forwarded: true };
+  var r = await sb.from("messages").insert(row);
+  if (r.error) { toast(L("مش عارف أحوّل", "Could not forward")); return; }
+  toast(L("اتحوّلت", "Forwarded"));
+  await refreshConvs();
+  renderChats();
+  if (currentConv && currentConv.id === cid) await renderThread();
+}
+function closeSearch(){ var w = document.getElementById("searchWrap"); if (w) w.remove(); }
+function searchHighlight(text, q){
+  var out = esc(text || "");
+  if (!q) return out;
+  try {
+    var re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+    return out.replace(re, "<mark>$1</mark>");
+  } catch(e){ return out; }
+}
+function openSearchScreen(opts){
+  opts = opts || {};
+  closeSearch();
+  var inChat = !!opts.inChat;
+  var w = el("div", ""); w.id = "searchWrap";
+  w.innerHTML = '<div class="sw-head"><input id="swQ" autocomplete="off" placeholder="' + (inChat ? L("ابحث في الشات", "Search this chat") : L("ابحث في كل الرسايل", "Search all messages")) + '"><button class="iconbtn" id="swClose" title="' + L("قفل", "Close") + '">✕</button></div>'
+    + '<div class="sw-body" id="swBody"><div class="sw-empty">' + L("اكتب كلمة وابدأ البحث", "Type a word to search") + '</div></div>';
+  document.body.appendChild(w);
+  var inp = w.querySelector("#swQ"), timer = null;
+  w.querySelector("#swClose").onclick = closeSearch;
+  function paint(items, q){
+    var body = w.querySelector("#swBody");
+    if (!items.length) { body.innerHTML = '<div class="sw-empty">' + L("مفيش نتايج", "No results") + '</div>'; return; }
+    body.innerHTML = '<div class="sw-empty" style="padding:2px 0 8px">' + items.length + " " + L("نتيجة", "results") + '</div>'
+      + items.map(function(x, i){
+        return '<div class="swres" data-i="' + i + '"><b>' + esc(x.title) + '</b><span>' + searchHighlight(x.m.body, q) + '</span><i>' + timeAgo(x.m.created_at) + '</i></div>';
+      }).join("");
+    body.querySelectorAll("[data-i]").forEach(function(n){
+      n.onclick = async function(){
+        var x = items[parseInt(n.dataset.i, 10)];
+        closeSearch();
+        var conv = (convs || []).filter(function(c){ return c.id === x.cid; })[0];
+        if (conv && (!currentConv || currentConv.id !== conv.id)) { await openConv(conv); }
+        setTimeout(function(){ jumpToMsg(x.m.id); }, 400);
+      };
+    });
+  }
+  function run(){
+    var q = inp.value.trim();
+    if (!q) { w.querySelector("#swBody").innerHTML = '<div class="sw-empty">' + L("اكتب كلمة وابدأ البحث", "Type a word to search") + '</div>'; return; }
+    if (inChat) {
+      var list = (threadMsgs || []).filter(function(m){ return !m.deleted_at && m.body && m.body.indexOf(q) >= 0; });
+      paint(list.map(function(m){ return { m: m, cid: currentConv.id, title: (m.sender_id === me.id ? L("أنت", "You") : profOf(m.sender_id).nickname) }; }), q);
+      return;
+    }
+    w.querySelector("#swBody").innerHTML = '<div class="sw-empty">' + L("بيدوّر...", "Searching...") + '</div>';
+    var ids = (convs || []).map(function(c){ return c.id; });
+    if (!ids.length) { w.querySelector("#swBody").innerHTML = '<div class="sw-empty">' + L("مفيش شاتات لسه", "No chats yet") + '</div>'; return; }
+    sb.from("messages").select("id,conversation_id,sender_id,body,created_at,forwarded").in("conversation_id", ids).ilike("body", "%" + q + "%").is("deleted_at", null).order("created_at", { ascending: false }).limit(60).then(function(r){
+      if (r.error) { w.querySelector("#swBody").innerHTML = '<div class="sw-empty">' + L("مش عارف أبحث دلوقتي", "Search is not working now") + '</div>'; return; }
+      var byId = {}; (convs || []).forEach(function(c){ byId[c.id] = c; });
+      paint((r.data || []).map(function(m){
+        var c = byId[m.conversation_id] || {};
+        return { m: m, cid: m.conversation_id, title: convTitle(c) + " · " + (m.sender_id === me.id ? L("أنت", "You") : profOf(m.sender_id).nickname) };
+      }), q);
+    });
+  }
+  inp.oninput = function(){ clearTimeout(timer); timer = setTimeout(run, 280); };
+  inp.onkeydown = function(e){ if (e.key === "Enter") { clearTimeout(timer); run(); } };
+  setTimeout(function(){ try { inp.focus(); } catch(e){} }, 90);
 }
 async function sendMessage(text, imageUrl, sticker){
   if (!currentConv) return;
@@ -2670,6 +2846,7 @@ function showView(v){
   if (back) back.classList.toggle("hidden", v !== "thread");
   var canCall = v === "thread" && currentConv && currentConv.kind !== "group";
   ["#btnCallVoice","#btnCallVideo"].forEach(function(id){ var b = $(id); if (b) b.classList.toggle("hidden", !canCall); });
+  var csb = $("#btnChatSearch"); if (csb) csb.classList.toggle("hidden", !currentConv);
   if (v === "feed") refreshFeed();
   if (v === "chats") refreshConvs();
 }
@@ -3225,6 +3402,7 @@ function toggleCam(){
   $("#btnCam").classList.toggle("on", !t.enabled);
 }
 $("#btnCallVoice").onclick = function(){ startCall("voice"); };
+$("#btnChatSearch").onclick = function(){ openSearchScreen({ inChat: !!currentConv }); };
 $("#btnCallVideo").onclick = function(){ startCall("video"); };
 $("#btnAccept").onclick = function(){ acceptCall(); };
 $("#btnDecline").onclick = function(){ endCall("declined"); };
