@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z12">
+<meta name="app-build" content="20261205z13">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3402,7 +3402,7 @@ function toggleCam(){
   $("#btnCam").classList.toggle("on", !t.enabled);
 }
 $("#btnCallVoice").onclick = function(){ startCall("voice"); };
-$("#btnChatSearch").onclick = function(){ openSearchScreen({ inChat: !!currentConv }); };
+$("#btnChatSearch").onclick = function(){ openSearchScreen({ inChat: !$("#threadView").classList.contains("hidden") }); };
 $("#btnCallVideo").onclick = function(){ startCall("video"); };
 $("#btnAccept").onclick = function(){ acceptCall(); };
 $("#btnDecline").onclick = function(){ endCall("declined"); };
