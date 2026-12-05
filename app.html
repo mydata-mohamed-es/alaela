@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z">
+<meta name="app-build" content="20261205z2">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -686,6 +686,31 @@ const $ = s => document.querySelector(s);
 const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c; if (h !== undefined) n.innerHTML = h; return n; };
 const esc = s => (s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
+function uiDialog(opts){
+  return new Promise(function(resolve){
+    var w = document.createElement("div");
+    w.style.cssText = "position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px";
+    var hasInput = opts.input !== false;
+    w.innerHTML = '<div class="glass card" style="width:100%;max-width:380px;margin:0">'
+      + '<b style="font-size:16px">' + esc(opts.title || "") + '</b>'
+      + (hasInput ? '<div class="field" style="margin-top:12px"><input id="uidlg" value="' + esc(opts.value || "") + '"></div>' : '')
+      + '<div class="row" style="gap:8px;margin-top:14px">'
+      + '<button class="btn blue" id="uidlgOk" style="flex:1">' + esc(opts.ok || "موافق") + '</button>'
+      + '<button class="btn ghost" id="uidlgNo" style="flex:1">إلغاء</button></div></div>';
+    document.body.appendChild(w);
+    var inp = w.querySelector("#uidlg");
+    function done(v){ w.remove(); resolve(v); }
+    w.querySelector("#uidlgOk").onclick = function(){ done(hasInput ? (inp ? inp.value : "") : true); };
+    w.querySelector("#uidlgNo").onclick = function(){ done(hasInput ? null : false); };
+    if (inp) {
+      inp.focus();
+      inp.onkeydown = function(e){ if (e.key === "Enter") { e.preventDefault(); w.querySelector("#uidlgOk").click(); } };
+    }
+  });
+}
+function uiPrompt(title, value){ return uiDialog({ title: title, value: value || "" }); }
+function uiConfirm(text, ok){ return uiDialog({ title: text, input: false, ok: ok }); }
+
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 2600); }
 function showErr(id, msg){ const e = $(id); if(!msg){ e.classList.add("hidden"); return; } e.textContent = msg; e.classList.remove("hidden"); }
 function timeAgo(iso){
@@ -988,11 +1013,11 @@ function renderPost(p){
   };
   btn.onclick = send; inp.onkeydown = e => { if (e.key === "Enter") send(); };
   const del = node.querySelector("[data-del]");
-  if (del) del.onclick = async () => { if (confirm("تحذف البوست؟")) { await sb.from("posts").delete().eq("id", p.id); await refreshFeed(); } };
+  if (del) del.onclick = async () => { if (await uiConfirm("تحذف البوست؟")) { await sb.from("posts").delete().eq("id", p.id); await refreshFeed(); } };
   if (!del && myProfile && myProfile.is_admin) {
     const db = el("button", "btn ghost small", "حذف");
     db.style.cssText = "margin-top:8px;color:#ff8b8b";
-    db.onclick = async () => { if (confirm("تحذف البوست ده؟")) { const r = await sb.from("posts").delete().eq("id", p.id); if (r.error) return toast("مش عارف أحذف"); await refreshFeed(); } };
+    db.onclick = async () => { if (await uiConfirm("تحذف البوست ده؟")) { const r = await sb.from("posts").delete().eq("id", p.id); if (r.error) return toast("مش عارف أحذف"); await refreshFeed(); } };
     node.appendChild(db);
   }
   return node;
@@ -1216,7 +1241,7 @@ function stackRows(){
   window.addEventListener("resize", stackRows);
 })();
 async function newGroup(){
-  const title = prompt("اسم الجروب:", "العائلة الكريمة");
+  const title = await uiPrompt("اسم الجروب:", "العائلة الكريمة");
   if (title === null) return;
   const { data, error } = await sb.rpc("create_group", { p_title: title || "العائلة الكريمة" });
   if (error) return toast("مش عارف أعمل جروب");
@@ -1626,7 +1651,7 @@ function openRowMenu(c) {
         return;
       }
       if (a === 'clear') {
-        if (!confirm(L('تمسح كل رسايل الشات عندك انت بس؟', 'Clear all messages in this chat for you only?'))) return;
+        if (!(await uiConfirm(L('تمسح كل رسايل الشات عندك انت بس؟', 'Clear all messages in this chat for you only?')))) return;
         await setConvPref(c.id, { cleared_at: new Date().toISOString(), hidden: false });
         window._msgs = (window._msgs || []).filter(function (m) { return m.conversation_id !== c.id; });
         toast(L('اتمسح عندك', 'Cleared for you'));
@@ -1635,7 +1660,7 @@ function openRowMenu(c) {
         return;
       }
       if (a === 'delete') {
-        if (!confirm(L('تحذف الشات من عندك؟ الرسايل هتفضل عند الطرف التاني.', 'Delete this chat for you? The other person keeps their copy.'))) return;
+        if (!(await uiConfirm(L('تحذف الشات من عندك؟ الرسايل هتفضل عند الطرف التاني.', 'Delete this chat for you? The other person keeps their copy.')))) return;
         await setConvPref(c.id, { hidden: true, archived: false });
         toast(L('اتحذف عندك', 'Deleted for you'));
         if (currentConv && currentConv.id === c.id) { currentConv = null; showView('chats'); }
@@ -1816,12 +1841,12 @@ function openMsgMenu(m){
     else if (a === "copy") { try { await navigator.clipboard.writeText(m.body || ""); toast("اتنسخ"); } catch(e){ toast("مش عارف أنسخ"); } }
     else if (a === "delme") { hideForMe(m.id); await renderThread(); toast("اتشالت عندك"); }
     else if (a === "delall") {
-      if (!confirm("تحذف الرسالة للكل؟")) return;
+      if (!(await uiConfirm("تحذف الرسالة للكل؟"))) return;
       const { error } = await sb.rpc("msg_delete_all", { p_id: m.id });
       if (error) toast("مش عارف أحذف");
       else { await renderThread(); toast("اتشالت للكل"); }
     } else if (a === "edit") {
-      const nn = prompt("عدّل الرسالة:", m.body || "");
+      const nn = await uiPrompt("عدّل الرسالة:", m.body || "");
       if (nn === null) return;
       const t = nn.trim(); if (!t || t === m.body) return;
       const { error } = await sb.from("messages").update({ body: t, edited_at: new Date().toISOString() }).eq("id", m.id);
@@ -2007,7 +2032,7 @@ function renderMembers(){
       const pb = node.querySelector("[data-pass]");
       pb.onclick = async (e) => {
         e.stopPropagation();
-        const np = prompt("كلمة سر جديدة لـ " + p.nickname + " (6 حروف على الأقل):", "");
+        const np = await uiPrompt("كلمة سر جديدة لـ " + p.nickname + " (6 حروف على الأقل):", "");
         if (np === null) return;
         if (np.trim().length < 6) return toast("كلمة السر قصيرة");
         const { error } = await sb.rpc("admin_set_password", { p_user: p.id, p_password: np.trim() });
@@ -2018,7 +2043,7 @@ function renderMembers(){
       bb.onclick = async (e) => {
         e.stopPropagation();
         const target = !p.banned;
-        if (target && !confirm("تحجب " + p.nickname + " من العيلة؟ مش هيقدر يفتح التطبيق.")) return;
+        if (target && !(await uiConfirm("تحجب " + p.nickname + " من العيلة؟ مش هيقدر يفتح التطبيق."))) return;
         const { error } = await sb.rpc("admin_set_banned", { p_user: p.id, p_banned: target });
         if (error) return toast("مش عارف أعمل كده");
         toast(target ? "اتحجب" : "اتفك الحجب");
@@ -2033,7 +2058,7 @@ function renderMembers(){
         if (error) return toast("مش عارف أفك الحظر");
         toast("اتفك الحظر"); await loadAll(); return;
       }
-      if (!confirm("تحظر " + p.nickname + "؟ مش هتشوفه ومش هيشوفك تاني.")) return;
+      if (!(await uiConfirm("تحظر " + p.nickname + "؟ مش هتشوفه ومش هيشوفك تاني."))) return;
       const { error } = await sb.rpc("block_user", { p_uid: p.id });
       if (error) return toast("مش عارف أحظره");
       toast("اتحظر"); await loadAll();
@@ -2054,7 +2079,7 @@ function renderMembers(){
   });
 }
 async function makeInvite(target){
-  const nm = prompt("اسم العضو الجديد (اختياري، سيبها فاضية لو مش عايز):", "");
+  const nm = await uiPrompt("اسم العضو الجديد (اختياري، سيبها فاضية لو مش عايز):", "");
   if (nm === null) return;
   const { data, error } = await sb.rpc("new_invite", { p_name: (nm || "").trim() || null });
   if (error) { toast("مش عارف أعمل كود"); return; }
@@ -2109,7 +2134,7 @@ async function toggleSignup(){
 }
 async function adminRename(id){
   const p = profOf(id);
-  const nn = prompt("الاسم الجديد لـ " + p.nickname + ":", p.nickname);
+  const nn = await uiPrompt("الاسم الجديد لـ " + p.nickname + ":", p.nickname);
   if (nn === null) return;
   const nm = nn.trim();
   if (!nm || nm === p.nickname) return;
