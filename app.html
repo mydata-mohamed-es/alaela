@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z24">
+<meta name="app-build" content="20261205z25">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1317,6 +1317,7 @@ function openFriendSheet(){
   w.querySelector("#fsShow").onclick = showShow;
   showType();
 }
+var CHATQ = "";
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
   const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button><button class="btn ghost small" id="btnStars">⭐</button><button class="roundico" id="btnFindFriend" title="ابحث عن صديق" aria-label="ابحث عن صديق">🔎</button>`);
@@ -1327,6 +1328,18 @@ function renderChats(){
   var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
   try { renderMissedBadge(); } catch(e){}
 
+  var sWrap = el("div", "glass card");
+  sWrap.style.margin = "0 14px 12px";
+  sWrap.innerHTML = '<input id="chatSearch" placeholder="ابحث في الشاتات" value="' + esc(CHATQ) + '" style="width:100%;background:transparent;border:0;outline:none;color:#eef3fb;font-family:inherit;font-size:15px;padding:12px 6px">';
+  box.appendChild(sWrap);
+  var si = sWrap.querySelector("#chatSearch");
+  si.oninput = function(){
+    CHATQ = String(si.value || "").trim().toLowerCase();
+    var pos = si.selectionStart;
+    renderChats();
+    var ni = document.getElementById("chatSearch");
+    if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch(e){} }
+  };
   $("#btnFindFriend").onclick = openFriendSheet;
 
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
@@ -1339,6 +1352,7 @@ function renderChats(){
   const base = convs.filter(c => {
     const p = PREFS[c.id] || {};
     if (p.hidden) return false;
+    if (CHATQ && String(convTitle(c) || "").toLowerCase().indexOf(CHATQ) < 0) return false;
     return archivedOnly ? !!p.archived : !p.archived;
   });
   if (!base.length) { box.appendChild(el("div", "empty", archivedOnly ? L("مفيش محادثات مؤرشفة", "No archived chats") : L("مفيش محادثات لسه.<br>افتح صفحة العائلة وابدأ كلام مع حد.", "No chats yet.<br>Open the family page and start talking."))); updateNavUnread(); return; }
@@ -1500,8 +1514,8 @@ async function openConv(c){
   $("#bottomnav").classList.add("hidden");
   markRead(c.id);
   $("#topTitle").innerHTML = esc(convTitle(c)) + (c.kind === "group" ? '<div class="small" style="font-weight:400;margin-top:2px;opacity:.65">اضغط لمعلومات الجروب</div>' : '<div class="small" id="peerStatus" style="font-weight:400;margin-top:2px">' + (presenceText(callPeerId(c)) || "&nbsp;") + '</div>');
-  $("#topTitle").style.cursor = c.kind === "group" ? "pointer" : "default";
-  $("#topTitle").onclick = c.kind === "group" ? openGroupInfo : null;
+  $("#topTitle").style.cursor = "pointer";
+  $("#topTitle").onclick = c.kind === "group" ? openGroupInfo : function(){ openPeerInfo(c); };
   await renderThread();
   await markReadServer(c.id);
 }
@@ -2428,6 +2442,62 @@ function openGroupInfo(){
 }
 
 /* ===== batch3: call history ===== */
+function openPeerInfo(c){
+  if (!c || c.kind === "group") return;
+  var pid = callPeerId(c);
+  if (!pid) return;
+  var old = document.getElementById("peerInfo"); if (old) old.remove();
+  var p = profOf(pid);
+  var pref = PREFS[c.id] || {};
+  var blocked = !!BLOCKS[pid];
+  var w = document.createElement("div"); w.id = "peerInfo";
+  w.style.cssText = "position:fixed;inset:0;z-index:558;background:rgba(8,10,16,.97);backdrop-filter:blur(18px);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))";
+  w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
+    + '<button class="btn ghost small" id="piClose">رجوع</button><b style="font-size:16px">معلومات الشخص</b><span style="width:56px"></span></div>'
+    + '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:20px">'
+    + '<div class="avatar" style="width:92px;height:92px;font-size:42px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
+    + '<b style="font-size:18px;margin-top:6px">' + esc(p.nickname) + '</b>'
+    + '<span class="small" style="opacity:.65">' + esc(presenceText(pid) || "مش متاح دلوقتي") + '</span>'
+    + (blocked ? '<span class="small" style="color:#ff8b8b">محظور</span>' : '')
+    + '</div>'
+    + '<div class="row" style="gap:8px;margin-top:20px">'
+    + '<button class="btn small" id="piCall" style="flex:1">📞 مكالمة صوتية</button>'
+    + '<button class="btn small" id="piVideo" style="flex:1">🎥 مكالمة فيديو</button></div>'
+    + '<div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">'
+    + '<button class="btn ghost" id="piMute">' + (pref.muted ? "إلغاء الكتم" : "كتم الإشعارات") + '</button>'
+    + '<button class="btn ghost" id="piClear">مسح الرسايل</button>'
+    + '<button class="btn ghost" id="piBlock" style="color:#ff8b8b">' + (blocked ? "فك الحظر" : "حظر") + '</button>'
+    + '</div>';
+  document.body.appendChild(w);
+  var close = function(){ try { w.remove(); } catch(e){} };
+  w.querySelector("#piClose").onclick = close;
+  w.querySelector("#piCall").onclick = function(){ close(); callPeer(pid, c.id, "voice"); };
+  w.querySelector("#piVideo").onclick = function(){ close(); callPeer(pid, c.id, "video"); };
+  w.querySelector("#piMute").onclick = async function(){
+    await setConvPref(c.id, { muted: !pref.muted });
+    toast(pref.muted ? "الكتم اتشال" : "اتكتمت");
+    renderChats(); close();
+  };
+  w.querySelector("#piClear").onclick = async function(){
+    if (!(await uiConfirm("تمسح كل رسايل الشات عندك انت بس؟"))) return;
+    await setConvPref(c.id, { cleared_at: new Date().toISOString(), hidden: false });
+    window._msgs = (window._msgs || []).filter(function(m){ return m.conversation_id !== c.id; });
+    toast("اتمسح عندك"); renderChats();
+    if (currentConv && currentConv.id === c.id) renderThread();
+    close();
+  };
+  w.querySelector("#piBlock").onclick = async function(){
+    if (BLOCKS[pid]) {
+      var r1 = await sb.rpc("unblock_user", { p_uid: pid });
+      if (r1.error) return toast("مش عارف أفك الحظر");
+      toast("اتفك الحظر"); close(); await loadAll(); return;
+    }
+    if (!(await uiConfirm("تحظر " + p.nickname + "؟ مش هتشوفه ومش هيشوفك تاني."))) return;
+    var r2 = await sb.rpc("block_user", { p_uid: pid });
+    if (r2.error) return toast("مش عارف أحظره");
+    toast("اتحظر"); close(); await loadAll();
+  };
+}
 var MISSED = [];
 function missedSeenMs(){ try { return parseInt(localStorage.getItem("alaela:missedSeenMs") || "0", 10) || 0; } catch(e){ return 0; } }
 function missedCount(){
@@ -3970,6 +4040,7 @@ window.alaelaBack = function(){
     if (g("msgMenu")) { closeMsgMenu(); return true; }
     if (g("grpInfo")) { closeGroupInfo(); return true; }
     if (g("callLog")) { closeCallLog(); return true; }
+    if (g("peerInfo")) { g("peerInfo").remove(); return true; }
     if (g("starsWrap")) { closeStars(); return true; }
     if (g("stickerPick")) { closeStickerPicker(); return true; }
     if (g("emojiPanel")) { closeEmojiPanel(); return true; }
