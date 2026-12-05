@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261205z26">
+<meta name="app-build" content="20261205z27">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2567,13 +2567,12 @@ function maybeGOffer(uid){
   if (!GCALL || !GCALL.local || !uid) return;
   var p = ensureGPeer(uid);
   if (!p || p.offered || p.pc.signalingState !== "stable") return;
-  if (String(me.id) > String(uid)) return;
   p.offered = true;
   p.pc.createOffer().then(function(o){ return p.pc.setLocalDescription(o); }).then(function(){
     sendGroupSig("offer", { sdp: p.pc.localDescription.sdp, type: p.pc.localDescription.type }, uid);
   }).catch(function(){ p.offered = false; });
 }
-function handleGroupSig(sg){
+async function handleGroupSig(sg){
   if (!GCALL || !sg || sg.call_id !== GCALL.id) return;
   if (sg.from_user === me.id) return;
   if (sg.to_user && sg.to_user !== me.id) return;
@@ -2584,7 +2583,7 @@ function handleGroupSig(sg){
     ensureGPeer(uid); maybeGOffer(uid); renderGCall();
     sendGroupSig("here", { name: me.nickname || "" }, uid);
   } else if (sg.kind === "here") {
-    ensureGPeer(uid); maybeGOffer(uid); renderGCall();
+    ensureGPeer(uid); renderGCall();
   } else if (sg.kind === "leave") {
     var p = GCALL.peers[uid];
     if (p) { try { p.pc.close(); } catch(e){} delete GCALL.peers[uid]; }
@@ -2592,11 +2591,17 @@ function handleGroupSig(sg){
     renderGCall();
   } else if (sg.kind === "offer") {
     var pp = ensureGPeer(uid);
-    pp.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).then(function(){ return pp.pc.createAnswer(); }).then(function(a){
-      return pp.pc.setLocalDescription(a);
-    }).then(function(){
-      sendGroupSig("answer", { sdp: pp.pc.localDescription.sdp, type: pp.pc.localDescription.type }, uid);
-    }).catch(function(){});
+    try {
+      if (pp.pc.signalingState !== "stable") {
+        if (String(me.id) > String(uid)) { await pp.pc.setLocalDescription({ type: "rollback" }); }
+        else { return; }
+      }
+      await pp.pc.setRemoteDescription(new RTCSessionDescription(sg.payload));
+      var ans = await pp.pc.createAnswer();
+      await pp.pc.setLocalDescription(ans);
+      await sendGroupSig("answer", { sdp: ans.sdp, type: ans.type }, uid);
+      pp.offered = true;
+    } catch(e){}
   } else if (sg.kind === "answer") {
     var pa = GCALL.peers[uid];
     if (pa && pa.pc.signalingState === "have-local-offer") { pa.pc.setRemoteDescription(new RTCSessionDescription(sg.payload)).catch(function(){}); }
