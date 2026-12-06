@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z80">
+<meta name="app-build" content="20261206z81">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4033,7 +4033,7 @@ async function openCallLog(){
       + '<div class="avatar" style="width:38px;height:38px;font-size:17px">' + (avHTML(p)) + '</div>'
       + '<div style="flex:1;min-width:0"><b style="display:block;font-size:14.5px;' + (missed ? "color:#ff8b8b" : "") + '">' + esc(p.nickname) + '</b>'
       + '<span class="small" style="opacity:.72">' + (out ? "↗" : "↙") + " " + dirTxt + " · مكالمة " + kindTxt + (dur ? " · " + fmtDur(dur) : "") + '</span></div>'
-      + '<button class="btn ghost small" data-call="' + i + '" title="اتصل تاني" style="width:34px;height:34px;min-width:34px;border-radius:50%;padding:0;font-size:15px;display:flex;align-items:center;justify-content:center">📞</button>'
+      + '<button class="btn ghost small" data-call="' + i + '" title="اتصل تاني" style="width:34px;height:34px;min-width:34px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>'
       + '<span class="small" style="opacity:.55">' + timeAgo(c.created_at) + '</span></div>';
   }).join("");
   list.querySelectorAll("[data-call]").forEach(function(n){
@@ -5976,8 +5976,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z80";
-  } catch(e){ return "20261206z80"; }
+    return (m && m.getAttribute("content")) || "20261206z81";
+  } catch(e){ return "20261206z81"; }
 })();
 async function checkBuild(){
   var to = 0;
