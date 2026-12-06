@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z57">
+<meta name="app-build" content="20261206z58">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4421,7 +4421,7 @@ function renderMe(){
     <div class="small" style="margin-top:6px">كل حاجة في مكان واحد: الأذونات، الإشعارات، والتشغيل في الخلفية.</div>`
     + (perms ? "" : `<div class="small" style="margin-top:10px;color:#ffb27a">الأزرار دي بتشتغل جوه تطبيق Sahret El3eila على الأندرويد. على المتصفح هتظهر بس من غير تحكم.</div>`)
     + rowHTML("الإشعارات", "عشان توصلك الرسايل والمكالمات", perms ? pill(perms.notif, "مفعّلة", "مقفولة") : "", "stNotif", "فتح")
-    + rowHTML("تسجيل الجهاز", "بيوصل توكن الجهاز للسيرفر عشان الإشعارات" + (typeof pushDiagHTML === "function" ? pushDiagHTML() : ""), (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني")
+    + ('<div>' + rowHTML("تسجيل الجهاز", "بيوصل توكن الجهاز للسيرفر عشان الإشعارات", (typeof PUSHSTATE !== "undefined") ? pill(PUSHSTATE.ok, "متسجل", "مش متسجل") : "", "stPushReg", "جرب تاني") + (typeof pushDiagHTML === "function" ? pushDiagHTML() : "") + "</div>")
     + rowHTML("المايك", "للمكالمات والرسايل الصوتية", perms ? pill(perms.mic, "مسموح", "مرفوض") : "", "stMic", perms && perms.mic ? "إعدادات" : "سماح")
     + rowHTML("الكاميرا", "لمكالمات الفيديو", perms ? pill(perms.cam, "مسموح", "مرفوض") : "", "stCam", perms && perms.cam ? "إعدادات" : "سماح")
     + rowHTML("التشغيل في الخلفية", "عشان يوصلك جديد وانت بره التطبيق", perms ? pill(perms.battery, "مسموح", "مقيّد") : "", "stBattery", "فتح")
@@ -5276,16 +5276,18 @@ function pushNativeDiag(){
 }
 function pushDiagHTML(){
   var d = pushNativeDiag(), parts = [];
-  if (!window.AndroidPush) parts.push("bridge: none");
+  if (!window.AndroidPush) parts = ["bridge: none"];
   else {
     var ht = false;
     try { ht = !!(window.AndroidPush.token && window.AndroidPush.token()); } catch(x){ ht = false; }
     parts.push("tok: " + (ht ? "yes" : "no"));
   }
-  parts.push("gms: " + (d.gms || "ok"));
-  parts.push("err: " + (d.err || "-"));
-  parts.push("reg: " + (PUSHSTATE.ok ? "ok" : (PUSHSTATE.err || "-")));
-  return '<div class="small" style="direction:ltr;text-align:left;margin-top:3px;opacity:.85;font-size:11px;line-height:1.45;word-break:break-word">' + parts.join(" \u00b7 ") + "</div>";
+  if (window.AndroidPush) {
+    parts.push("gms: " + (d.gms || "ok"));
+    parts.push("err: " + (d.err || "-"));
+    parts.push("reg: " + (PUSHSTATE.ok ? "ok" : (PUSHSTATE.err || "-")));
+  }
+  return '<div class="small" style="direction:ltr;text-align:left;margin:2px 0 4px;opacity:.85;font-size:11.5px;line-height:1.5;word-break:break-word">' + parts.join(" \u00b7 ") + "</div>";
 }
 window.alaelaToken = async function(t){
   try {
@@ -5530,7 +5532,7 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261206z57";
+var APP_BUILD = "20261206z58";
 async function checkBuild(){
   try {
     var attempted = sessionStorage.getItem("sahra_build_try") || "";
