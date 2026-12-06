@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z63">
+<meta name="app-build" content="20261206z64">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -364,6 +364,10 @@ body{
 .daysep span{font-size:11.5px;letter-spacing:.2px;color:rgba(255,255,255,.72);
   background:rgba(20,26,36,.72);border:1px solid rgba(255,255,255,.12);
   padding:4px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.sysmsg{display:flex;justify-content:center;margin:9px 0}
+.sysmsg span{max-width:86%;text-align:center;font-size:12px;line-height:1.5;color:rgba(255,255,255,.80);
+  background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.09);
+  padding:5px 13px;border-radius:11px;word-break:break-word}
 .bubble.grp-top{border-start-start-radius:7px}
 .bubble.grp-bot{border-end-start-radius:7px}
 /* v1.4 message status ticks */
@@ -1034,6 +1038,14 @@ async function bootAfterLogin(){
   window.BOOT_DONE = true;
   try { natReady(); } catch(e){}
   try { await loadAll(); } catch(e){}
+  try {
+    if (localStorage.getItem("sahra_just_joined")) {
+      localStorage.removeItem("sahra_just_joined");
+      var jn = (myProfile && myProfile.nickname) || (me && me.nickname) || "";
+      var gs = (convs || []).filter(function(c){ return c.kind === "group"; });
+      for (var gi = 0; gi < gs.length; gi++) sysMsg(gs[gi].id, jn + " انضم للجروب", "join");
+    }
+  } catch(e){}
   try { subscribe(); } catch(e){}
   try { startPresence(); } catch(e){}
   try { handleDeepLink(); } catch(e){}
@@ -1048,6 +1060,7 @@ $("#btnJoin").onclick = async () => {
   if (!nick) return showErr("#joinErr", "اكتب اسمك");
   const { error } = await sb.rpc("create_profile", { p_nickname: nick, p_invite: inv || null, p_emoji: "🙂" });
   if (error) return showErr("#joinErr", error.message.includes("full") ? "الكود وصل لآخر عدد" : error.message.includes("invalid") ? "الكود غلط" : error.message.includes("duplicate") ? "الاسم موجود، اختار اسم تاني" : error.message.includes("short") ? "الاسم قصير أوي" : "مش عارف أدخلك، جرب تاني");
+  try { localStorage.setItem("sahra_just_joined", "1"); } catch(e){}
   await bootAfterLogin();
 };
 $("#btnLogout2").onclick = doLogout;
@@ -1785,6 +1798,14 @@ function createGroupScreen(){
       });
       if (r.error) throw r.error;
       var cid = r.data;
+      try {
+        var who = (myProfile && myProfile.nickname) || (me && me.nickname) || "";
+        await sysMsg(cid, who + " أنشأ الجروب «" + name + "»", "create");
+        for (var ci = 0; ci < ids.length; ci++) {
+          var cp = profOf(ids[ci]);
+          if (cp) await sysMsg(cid, who + " ضاف " + cp.nickname, "add");
+        }
+      } catch(e){}
       close();
       try { await loadAll(); await refreshConvs(); } catch(e){}
       var c = (convs || []).find(function(x){ return x.id === cid; });
@@ -1934,7 +1955,21 @@ function dayLabel(d){
   try { return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }); }
   catch(e){ return d.toLocaleDateString(); }
 }
+function sysMsg(convId, text, kind){
+  /* a system line is a centred pill, not a bubble: no sender, no ticks, no reply */
+  if (!convId || !text) return null;
+  try {
+    return sb.from("messages").insert({ conversation_id: convId, sender_id: me.id, body: text, system_kind: kind || "system" });
+  } catch(e){ return null; }
+}
 function bubbleFor(m, byId){
+  if (m && m.system_kind) {
+    const pill = el("div", "sysmsg");
+    pill.dataset.id = m.id;
+    pill.dataset.kind = m.system_kind;
+    pill.innerHTML = "<span>" + esc(m.body || "") + "</span>";
+    return pill;
+  }
   const mine = m.sender_id === me.id;
   const b = el("div", "bubble" + (mine ? " mine" : ""));
   b.dataset.id = m.id;
@@ -2388,7 +2423,7 @@ async function renderThread(){
         prev = null;
       }
       mbox.appendChild(bubbleFor(m, byId));
-      prev = m;
+      prev = m.system_kind ? null : m;
     });
     var nodes = Array.prototype.slice.call(mbox.children);
     for (var i = 0; i < nodes.length; i++) {
@@ -5608,8 +5643,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z63";
-  } catch(e){ return "20261206z63"; }
+    return (m && m.getAttribute("content")) || "20261206z64";
+  } catch(e){ return "20261206z64"; }
 })();
 async function checkBuild(){
   var to = 0;
