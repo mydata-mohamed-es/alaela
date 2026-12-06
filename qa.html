@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z66">
+<meta name="app-build" content="20261206z67">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1044,6 +1044,24 @@ async function bootAfterLogin(){
       var jn = (myProfile && myProfile.nickname) || (me && me.nickname) || "";
       var gs = (convs || []).filter(function(c){ return c.kind === "group"; });
       for (var gi = 0; gi < gs.length; gi++) sysMsg(gs[gi].id, jn + " انضم للجروب", "join");
+      if (!gs.length) {
+        /* no group yet: the invite linked us to whoever invited us, so the join
+           marker belongs in that DM. link_users already wrote the connection. */
+        try {
+          var cr = await sb.from("connections").select("a,b").or("a.eq." + me.id + ",b.eq." + me.id).limit(1);
+          var crow = (cr && cr.data && cr.data[0]) || null;
+          var inviter = crow ? (crow.a === me.id ? crow.b : crow.a) : null;
+          if (inviter) {
+            var dmo = await sb.rpc("open_dm", { other: inviter });
+            if (!dmo.error && dmo.data) {
+              var ip = profOf(inviter);
+              var inm = (ip && ip.nickname) || "";
+              await sysMsg(dmo.data, jn + " انضم عن طريق دعوة" + (inm ? " من " + inm : ""), "join");
+              try { await refreshConvs(); } catch(e){}
+            }
+          }
+        } catch(e){}
+      }
     }
   } catch(e){}
   try { subscribe(); } catch(e){}
@@ -5643,8 +5661,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z66";
-  } catch(e){ return "20261206z66"; }
+    return (m && m.getAttribute("content")) || "20261206z67";
+  } catch(e){ return "20261206z67"; }
 })();
 async function checkBuild(){
   var to = 0;
