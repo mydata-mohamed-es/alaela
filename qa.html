@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z75">
+<meta name="app-build" content="20261206z76">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -245,15 +245,18 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 #localVideo{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:92px;height:128px;
   object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.28);z-index:3;background:#111}
 #localVideo.hidden{display:none}
-#callBtns{position:relative;z-index:3;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:2vh}
+#callBtns{position:relative;z-index:3;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-bottom:2vh}
+#callBtns .cwrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:66px}
+#callBtns .cwrap:has(> .cbtn.hidden){display:none}
+#callBtns .clbl{font-size:11.5px;color:rgba(255,255,255,.82);white-space:nowrap;text-align:center}
 .cbtn{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.20);
   background:rgba(255,255,255,.10);color:#fff;display:grid;place-items:center;
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .cbtn svg{width:25px;height:25px}
 .cbtn.hidden{display:none}
 .cbtn.on{background:#fff;color:#0b0b0c;border-color:#fff}
-.cbtn.ok{background:#fff;color:#0b0b0c;border-color:#fff}
-.cbtn.danger{background:rgba(10,10,12,.75);border-color:rgba(255,255,255,.55)}
+.cbtn.ok{background:#22c55e;color:#fff;border-color:rgba(255,255,255,.35)}
+.cbtn.danger{background:#e5484d;border-color:rgba(255,255,255,.35)}
 .cbtn.danger svg{transform:rotate(135deg)}
 
 #updateBar{position:fixed;top:0;right:0;left:0;z-index:70;display:flex;align-items:center;gap:10px;
@@ -5170,6 +5173,17 @@ function stopRing(){
   if (RING.vib) { clearInterval(RING.vib); RING.vib = null; try { navigator.vibrate(0); } catch(e){} }
 }
 
+(function(){
+  var box = document.getElementById("callBtns"); if (!box) return;
+  var LBL = { btnMute: "كتم", btnCam: "فيديو", btnFlip: "تبديل", btnUp: "رجوع", btnMin: "تصغير", btnHangup: "إنهاء", btnAccept: "رد", btnDecline: "رفض", btnSpeaker: "مكبر الصوت" };
+  Array.prototype.slice.call(box.querySelectorAll(".cbtn")).forEach(function(b){
+    if (b.parentNode && b.parentNode.className === "cwrap") return;
+    var w = document.createElement("div"); w.className = "cwrap";
+    b.parentNode.insertBefore(w, b); w.appendChild(b);
+    var sp = document.createElement("span"); sp.className = "clbl"; sp.textContent = LBL[b.id] || "";
+    w.appendChild(sp);
+  });
+})();
 function renderCall(){
   var on = !!call;
   $("#callScreen").classList.toggle("hidden", !on);
@@ -5255,6 +5269,7 @@ function setupPC(){
 
 function onCallConnected(){
   if (!call || call.startedAt) return;
+  call.state = "active";
   stopRing();
   call.startedAt = Date.now();
   setSpeaker(call.kind === "video");
@@ -5945,8 +5960,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z75";
-  } catch(e){ return "20261206z75"; }
+    return (m && m.getAttribute("content")) || "20261206z76";
+  } catch(e){ return "20261206z76"; }
 })();
 async function checkBuild(){
   var to = 0;
