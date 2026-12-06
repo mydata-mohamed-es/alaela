@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z64">
+<meta name="app-build" content="20261206z65">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2411,15 +2411,15 @@ async function renderThread(){
   const byId = {}; msgs.forEach(m => { byId[m.id] = m; }); window.MSG_MAP = byId;
   try { await loadGroupReads(msgs); } catch(e){}
   (function paintMessages(){
-    var prev = null;
+    var prev = null, lastDay = null;
     visible.forEach(function(m){
       var d = new Date(m.created_at);
-      var pd = prev ? new Date(prev.created_at) : null;
-      if (!pd || pd.toDateString() !== d.toDateString()) {
+      if (lastDay !== d.toDateString()) {
         var sep = document.createElement("div");
         sep.className = "daysep";
         sep.innerHTML = "<span>" + dayLabel(d) + "</span>";
         mbox.appendChild(sep);
+        lastDay = d.toDateString();
         prev = null;
       }
       mbox.appendChild(bubbleFor(m, byId));
@@ -5643,8 +5643,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z64";
-  } catch(e){ return "20261206z64"; }
+    return (m && m.getAttribute("content")) || "20261206z65";
+  } catch(e){ return "20261206z65"; }
 })();
 async function checkBuild(){
   var to = 0;
