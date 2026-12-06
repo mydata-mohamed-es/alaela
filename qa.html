@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z76">
+<meta name="app-build" content="20261206z77">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5381,12 +5381,16 @@ function onCallRow(row){
 
 function onIncoming(row){
   if (call) { sb.from("calls").update({ status: "declined", ended_at: new Date().toISOString() }).eq("id", row.id).then(function(){}); return; }
+  if (row.status && row.status !== "ringing") return;
   if (Date.now() - new Date(row.created_at).getTime() > 60000) return;
   call = { id: row.id, role: "callee", kind: row.kind || "voice", peerId: row.caller, state: "incoming",
            convId: row.conversation_id, pc: null, local: null, pending: [], seen: {}, startedAt: 0, statusText: "", remoteOn: false };
   renderCall();
   startRing("incoming");
   call.ringTimer = setTimeout(function(){ if (call && !call.startedAt) endCall("missed"); }, 45000);
+  sb.from("calls").select("status").eq("id", row.id).single().then(function(rr){
+    if (rr && rr.data && rr.data.status && rr.data.status !== "ringing" && call && call.id === row.id) endCall("ended");
+  }, function(){});
 }
 
 function setSpeaker(on){
@@ -5960,8 +5964,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z76";
-  } catch(e){ return "20261206z76"; }
+    return (m && m.getAttribute("content")) || "20261206z77";
+  } catch(e){ return "20261206z77"; }
 })();
 async function checkBuild(){
   var to = 0;
