@@ -654,6 +654,8 @@ body{
 #selBar::-webkit-scrollbar{display:none}
 #selBar .sb-n{flex:0 0 auto;max-width:84px}
 #selBar button{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:7px 8px}
+.tick{color:#c8d0dd!important;opacity:.95!important}
+.tick.read{color:#ffffff!important;opacity:1!important;filter:drop-shadow(0 0 2px rgba(255,255,255,.6))!important}
 </style>
 </head>
 <body>
@@ -4859,7 +4861,7 @@ function renderMe(){
   var tgl = function(id, on){ return '<button class="btn small ' + (on ? 'blue' : 'ghost') + '" id="' + id + '" style="min-width:86px">' + (on ? 'مفعّل' : 'مقفول') + '</button>'; };
   pvCard.innerHTML = '<b style="font-size:14px">الخصوصية</b><div class="small" style="margin-top:6px">انت اللي بتحدد العيلة تشوف إيه عنك.</div>'
     + '<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px;gap:10px"><div style="flex:1"><b style="font-size:14px">آخر ظهور</b><div class="small">لما تقفله، محدش يشوف آخر مرة كنت فاتح فيها.</div></div>' + tgl("pvLastSeen", PRIVACY.lastSeen !== false) + '</div>'
-    + '<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px;gap:10px"><div style="flex:1"><b style="font-size:14px">إعلام القراءة</b><div class="small">لما تقفله، علامة ✓✓ الزرقاء مش هتوصل لحد.</div></div>' + tgl("pvReceipts", PRIVACY.receipts !== false) + '</div>';
+    + '<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px;gap:10px"><div style="flex:1"><b style="font-size:14px">إعلام القراءة</b><div class="small">لما تقفله، اللي بيكلمك هيعرف إن الرسالة وصلت بس مش هيعرف إنك قريتها.</div></div>' + tgl("pvReceipts", PRIVACY.receipts !== false) + '</div>';
   box.appendChild(pvCard);
   var savePrivacy = async function(patch){
     PRIVACY = Object.assign({}, PRIVACY, patch);
