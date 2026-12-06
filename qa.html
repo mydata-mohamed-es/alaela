@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z87">
+<meta name="app-build" content="20261206z88">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1515,6 +1515,7 @@ async function sendReceipts(){
 }
 /* this device opened the conversation: mark read */
 async function markReadServer(cid){
+  if (!PRIVACY.receipts) return;
   const ids = (window._msgs || []).filter(m => m.conversation_id === cid && m.sender_id !== me.id && !m.read_at).map(m => m.id);
   if (!ids.length) return;
   await sb.rpc("msg_read", { p_ids: ids });
@@ -2608,7 +2609,7 @@ async function renderThread(){
   renderTyping();
   mbox.scrollTop = mbox.scrollHeight;
   if (SEL.on) paintSel();
-  const unread = msgs.filter(m => m.sender_id !== me.id && !m.read_at).map(m => m.id);
+  const unread = PRIVACY.receipts ? msgs.filter(m => m.sender_id !== me.id && !m.read_at).map(m => m.id) : [];
   if (unread.length && !$("#threadView").classList.contains("hidden") && document.visibilityState === "visible") {
     try { await sb.rpc("msg_read", { p_ids: unread }); } catch(e){}
     try { await sb.rpc("msg_read_by", { p_ids: unread }); } catch(e){}
@@ -4323,9 +4324,13 @@ async function refreshConvs(){
 /* ---------- presence + native bridges ---------- */
 var PRES = {};
 var BLOCKS = {};
+var PRIVACY = { lastSeen: true, receipts: true };
+function loadPrivacy(){ try { PRIVACY = Object.assign({ lastSeen: true, receipts: true }, (myProfile && myProfile.privacy) || {}); } catch(e){ PRIVACY = { lastSeen: true, receipts: true }; } }
 function presenceText(uid){
   var r = PRES[uid];
   if (!r || !r.last_seen) return "";
+  var pp = profOf(uid);
+  if (pp && pp.privacy && pp.privacy.lastSeen === false) return "";
   var age = Date.now() - new Date(r.last_seen).getTime();
   if (age < 90000) return "متصل الآن";
   var mins = Math.floor(age / 60000);
@@ -4765,6 +4770,28 @@ function renderMe(){
     <button class="btn ghost small" id="btnAvatar" style="margin-top:12px">تغيير الصورة</button>
     `;
   box.appendChild(c);
+  var acc = el("div", "glass card");
+  acc.innerHTML = '<b style="font-size:14px">الحساب</b>'
+    + '<div class="small" style="margin-top:6px">اسمك هو اللي العيلة بتشوفه في الشات والجروبات.</div>'
+    + '<label class="f" style="margin-top:12px">اسمك</label>'
+    + '<input id="accNick" value="' + esc(myProfile.nickname) + '" maxlength="24">'
+    + '<button class="btn small" id="accSave" style="margin-top:10px;width:100%">حفظ الاسم</button>'
+    + '<div class="small" id="accHint" style="margin-top:8px;opacity:.6">من 2 لـ 24 حرف.</div>';
+  box.appendChild(acc);
+  var accSave = acc.querySelector("#accSave");
+  var accNick = acc.querySelector("#accNick");
+  accSave.onclick = async function(){
+    var v = (accNick.value || "").trim();
+    if (v.length < 2) return toast("الاسم قصير أوي");
+    if (v === myProfile.nickname) return toast("الاسم زي ما هو");
+    accSave.disabled = true;
+    var r = await sb.from("profiles").update({ nickname: v }).eq("id", me.id);
+    accSave.disabled = false;
+    if (r.error) return toast(r.error.message && /duplicate/i.test(r.error.message) ? "الاسم ده موجود بالفعل" : "مش عارف أحفظ الاسم");
+    myProfile.nickname = v;
+    toast("الاسم اتغير");
+    renderMe(); try { renderChats(); } catch(e){} try { renderFeed(); } catch(e){}
+  };
   c.querySelectorAll("[data-emoji]").forEach(b => b.onclick = async () => {
     await sb.from("profiles").update({ emoji: b.dataset.emoji }).eq("id", me.id);
     myProfile.emoji = b.dataset.emoji; $("#meAvatar").textContent = myProfile.emoji; renderMe(); renderFeed(); toast("اتغير");
@@ -4825,6 +4852,21 @@ function renderMe(){
     + `<div style="margin-top:16px"><label class="f">${L("اللغة", "Language")}</label>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${LANGS.map(function(l){ return '<button class="btn ' + (LANG === l[0] ? 'blue' : 'ghost') + ' small" data-lang="' + l[0] + '">' + l[1] + '</button>'; }).join("")}</div></div>`;
   box.appendChild(st);
+  var pvCard = el("div", "glass card");
+  var tgl = function(id, on){ return '<button class="btn small ' + (on ? 'blue' : 'ghost') + '" id="' + id + '" style="min-width:86px">' + (on ? 'مفعّل' : 'مقفول') + '</button>'; };
+  pvCard.innerHTML = '<b style="font-size:14px">الخصوصية</b><div class="small" style="margin-top:6px">انت اللي بتحدد العيلة تشوف إيه عنك.</div>'
+    + '<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px;gap:10px"><div style="flex:1"><b style="font-size:14px">آخر ظهور</b><div class="small">لما تقفله، محدش يشوف آخر مرة كنت فاتح فيها.</div></div>' + tgl("pvLastSeen", PRIVACY.lastSeen !== false) + '</div>'
+    + '<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px;gap:10px"><div style="flex:1"><b style="font-size:14px">إعلام القراءة</b><div class="small">لما تقفله، علامة ✓✓ الزرقاء مش هتوصل لحد.</div></div>' + tgl("pvReceipts", PRIVACY.receipts !== false) + '</div>';
+  box.appendChild(pvCard);
+  var savePrivacy = async function(patch){
+    PRIVACY = Object.assign({}, PRIVACY, patch);
+    var r = await sb.from("profiles").update({ privacy: PRIVACY }).eq("id", me.id);
+    if (r.error) { toast("مش عارف أحفظ الإعداد"); return false; }
+    myProfile.privacy = PRIVACY;
+    return true;
+  };
+  pvCard.querySelector("#pvLastSeen").onclick = async function(){ if (await savePrivacy({ lastSeen: PRIVACY.lastSeen === false })) { toast(PRIVACY.lastSeen === false ? "آخر ظهور اتقفل" : "آخر ظهور اتفعّل"); renderMe(); } };
+  pvCard.querySelector("#pvReceipts").onclick = async function(){ if (await savePrivacy({ receipts: PRIVACY.receipts === false })) { toast(PRIVACY.receipts === false ? "إعلام القراءة اتقفل" : "إعلام القراءة اتفعّل"); renderMe(); } };
   var blkCard = el("div", "glass card");
   var bIds = Object.keys(BLOCKS || {});
   blkCard.innerHTML = '<b style="font-size:14px">المحظورين</b><div class="small" style="margin-top:6px">'
@@ -6028,8 +6070,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z87";
-  } catch(e){ return "20261206z87"; }
+    return (m && m.getAttribute("content")) || "20261206z88";
+  } catch(e){ return "20261206z88"; }
 })();
 async function checkBuild(){
   var to = 0;
