@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z69">
+<meta name="app-build" content="20261206z70">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -632,6 +632,10 @@ body{
 #selBar button:active{background:rgba(255,255,255,.14)}
 #selBar button[disabled]{opacity:.35}
 #selBar button.danger{color:#ff9a9a}
+#selBar{overflow-x:auto;scrollbar-width:none}
+#selBar::-webkit-scrollbar{display:none}
+#selBar .sb-n{flex:0 0 auto;max-width:84px}
+#selBar button{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:7px 8px}
 </style>
 </head>
 <body>
@@ -1143,10 +1147,14 @@ function msgPreview(m){
   return "رسالة";
 }
 function convTitle(c){
+  if (!c) return "محادثة";
   if (c.kind === "group") return c.title || "جروب";
-  const other = (c.conversation_members || []).map(x => x.user_id).find(u => u !== me.id);
-  const p = profOf(other);
-  return p.emoji + " " + p.nickname;
+  var other = (c.conversation_members || []).map(function(x){ return x.user_id; }).filter(function(u){ return u !== me.id; })[0];
+  var p = other ? profOf(other) : null;
+  var nm = (p && (p.nickname || p.name)) ? String(p.nickname || p.name) : "";
+  if (!nm) nm = c.title ? String(c.title) : "جهة اتصال";
+  var em = (p && p.emoji) ? String(p.emoji) + " " : "";
+  return em + nm;
 }
 function lastMsg(c){ const arr = visibleMsgs(c.id, (window._msgs || []).filter(m => m.conversation_id === c.id)); return arr[0]; }
 
@@ -2429,7 +2437,7 @@ async function renderThread(){
   box.innerHTML = dmBannerHTML(currentConv) + `<div id="msgs"></div>
     <div id="replybar" class="replybar hidden"></div>
     <div id="sendbar"><div id="inputBar"><button class="inbtn" id="btnEmoji" aria-label="إيموجي">😊</button><button class="inbtn" id="btnSticker" aria-label="ستيكر">☺</button><textarea id="chatInput" rows="1" placeholder="اكتب رسالة..." autocomplete="off"></textarea><button class="inbtn" id="btnChatPhoto" aria-label="صورة">📷</button></div><button class="roundbtn" id="btnMic" aria-label="تسجيل">🎤</button><button class="roundbtn send hidden" id="btnSend" aria-label="إرسال">➤</button></div>
-    <div id="recBar" class="hidden"><span id="recDot"></span><span id="recTime">0:00</span><span class="hint">اسحب للإلغاء</span><button class="rbtn" id="recCancel">✕</button><button class="rbtn send" id="recSend">➤</button></div>`;
+    <div id="recBar" class="hidden"><span id="recDot"></span><span id="recTime">0:00</span><span class="hint">اسحب للإلغاء</span><button class="rbtn send" id="recSend">➤</button><button class="rbtn" id="recCancel">✕</button></div>`;
   const mbox = $("#msgs");
   const hidden = hiddenForMe();
   const visible = msgs.filter(m => !hidden.includes(m.id));
@@ -2760,22 +2768,48 @@ function paintSel(){
     var tb = $("#topbar"); if (tb) tb.style.visibility = "hidden";
   }
   var n = SEL.ids.length;
+  var one = n === 1 ? selMsgById(SEL.ids[0]) : null;
+  var live = !!(one && !one.deleted_at);
+  var mineOne = !!(live && one.sender_id === me.id);
+  var acts = "";
+  if (one) {
+    acts += '<button data-s="reply">' + L("رد", "Reply") + '</button>'
+      + '<button data-s="fwd">' + L("تحويل", "Forward") + '</button>';
+    if (live) acts += '<button data-s="star">' + (isStarred(one.id) ? L("إزالة الحفظ", "Unstar") : L("حفظ", "Star")) + '</button>';
+    if (live && one.body) acts += '<button data-s="copy">' + L("نسخ", "Copy") + '</button>';
+    if (live) acts += '<button data-s="info">' + L("معلومات", "Info") + '</button>';
+    if (mineOne) acts += '<button data-s="edit">' + L("تعديل", "Edit") + '</button>';
+    acts += '<button data-s="del" class="danger">' + L("حذف", "Delete") + '</button>';
+  } else {
+    acts = '<button data-s="fwd">' + L("تحويل", "Forward") + '</button>'
+      + '<button data-s="del" class="danger">' + L("حذف", "Delete") + '</button>';
+  }
   bar.innerHTML = '<button data-s="close" aria-label="' + L("إلغاء", "Cancel") + '">✕</button>'
     + '<span class="sb-n">' + (n === 1 ? L("رسالة واحدة", "1 selected") : n + " " + L("رسايل", "selected")) + '</span>'
-    + '<button data-s="reply"' + (n === 1 ? "" : " disabled") + '>' + L("رد", "Reply") + '</button>'
-    + '<button data-s="fwd">' + L("تحويل", "Forward") + '</button>'
-    + '<button data-s="del" class="danger">' + L("حذف", "Delete") + '</button>'
-    + '<button data-s="more"' + (n === 1 ? "" : " disabled") + '>⋯</button>';
+    + acts;
   bar.querySelectorAll("[data-s]").forEach(function(btn){ btn.onclick = function(){ selAction(btn.dataset.s); }; });
   document.querySelectorAll("#msgs .bubble").forEach(function(node){
     node.classList.toggle("sel", SEL.ids.indexOf(node.dataset.id) >= 0);
   });
 }
-function selAction(a){
+async function selAction(a){
   var msgs = SEL.ids.map(selMsgById).filter(Boolean);
   if (a === "close") return exitSelect();
   if (a === "reply"){ var m = msgs[0]; exitSelect(); if (!m) return; replyTo = m; renderReplyBar(); var i = $("#chatInput"); if (i) i.focus(); return; }
   if (a === "more"){ var m2 = msgs[0]; var node = m2 ? document.querySelector('#msgs .bubble[data-id="' + m2.id + '"]') : null; exitSelect(); if (m2) openMsgMenu(m2, node); return; }
+  if (a === "star"){ var st = msgs[0]; exitSelect(); if (st) await toggleStar(st.id); return; }
+  if (a === "copy"){ var cp = msgs[0]; exitSelect(); if (cp) { try { await navigator.clipboard.writeText(cp.body || ""); toast("اتنسخ"); } catch(e){ toast("مش عارف أنسخ"); } } return; }
+  if (a === "info"){ var inf = msgs[0]; exitSelect(); if (inf) openMsgInfo(inf); return; }
+  if (a === "edit"){
+    var ed = msgs[0]; exitSelect(); if (!ed) return;
+    var nn2 = await uiPrompt("عدّل الرسالة:", ed.body || "");
+    if (nn2 === null) return;
+    var t2 = nn2.trim(); if (!t2 || t2 === ed.body) return;
+    var rr = await sb.from("messages").update({ body: t2, edited_at: new Date().toISOString() }).eq("id", ed.id);
+    if (rr.error) return toast("مش عارف أعدّل");
+    await renderThread(); toast("اتعدلت");
+    return;
+  }
   if (a === "fwd"){ openForwardSheet(msgs); return; }
   if (a === "del"){ selDelete(msgs); return; }
 }
@@ -5711,8 +5745,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z69";
-  } catch(e){ return "20261206z69"; }
+    return (m && m.getAttribute("content")) || "20261206z70";
+  } catch(e){ return "20261206z70"; }
 })();
 async function checkBuild(){
   var to = 0;
