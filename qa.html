@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z72">
+<meta name="app-build" content="20261206z73">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,7 +125,7 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 .conv{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
 .conv .t{flex:1;min-width:0}
 .conv .t b{display:block;font-size:16px;font-weight:700}
-.conv .t span{display:block;font-size:13.5px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.conv .t>span{display:block;font-size:13.5px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .conv .meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
 .conv .meta .time{font-size:11.5px;color:var(--ink-dim)}
 #msgs{padding:10px 12px 10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
@@ -603,11 +603,11 @@ body{
 .bubble.flash{animation:msgFlash .9s ease-out 2}
 .fwdchip{display:inline-block;font-size:10px;color:#92eeff;background:rgba(146,238,255,.12);border:1px solid rgba(146,238,255,.26);padding:2px 7px;border-radius:9px;margin-bottom:4px}
 .bubble.mine .fwdchip{color:#2c5fd0;background:rgba(82,133,250,.12);border-color:rgba(82,133,250,.3)}
-.conv .pinmark{font-size:10px;margin-inline-start:5px}
-.conv .tk{font-size:11px;margin-inline-end:4px;color:#9fb3cf;font-variant-numeric:tabular-nums}
+.conv .pinmark{font-size:10px;margin-inline-start:5px;opacity:.85}
+.conv .tk{display:inline;vertical-align:-1px;font-size:11.5px;margin-inline-end:5px;color:#9fb3cf;font-variant-numeric:tabular-nums}
 .tk.read{color:#7fb2ff}
 .tk.dim{color:rgba(255,255,255,.45)}
-.mutemark{font-size:11px;margin-inline-end:3px}
+.mutemark{display:inline;font-size:10.5px;margin-inline-start:5px;opacity:.8}
 .conv.pinned{background:linear-gradient(90deg,rgba(82,133,250,.11),rgba(82,133,250,0))}
 #searchWrap{position:fixed;inset:0;z-index:68;background:rgba(6,9,14,.78);backdrop-filter:blur(16px);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px 12px}
 #searchWrap .sw-head{display:flex;gap:8px;align-items:center}
@@ -1706,8 +1706,8 @@ function renderChats(){
     const rp = PREFS[c.id] || {};
     if (rp.pinned_at) node.classList.add("pinned");
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.system_kind ? esc(msgPreview(m)) : previewOf(c, m)) : "ابدأ الكلام")}</span></div>
-      <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
+      <div class="t"><b>${esc(title)}</b><span>${qn ? "⏱ رسالة في الانتظار" : (m ? (m.system_kind ? esc(msgPreview(m)) : previewOf(c, m)) : "ابدأ الكلام")}${rp.muted ? '<span class="mutemark">🔇</span>' : ''}</span></div>
+      <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     attachLongPress(node, () => openRowMenu(c));
     if (stagger) { node.classList.add("row-in"); node.style.animationDelay = (sIdx * 70) + "ms"; }
@@ -5838,8 +5838,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z72";
-  } catch(e){ return "20261206z72"; }
+    return (m && m.getAttribute("content")) || "20261206z73";
+  } catch(e){ return "20261206z73"; }
 })();
 async function checkBuild(){
   var to = 0;
