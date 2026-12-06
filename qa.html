@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z67">
+<meta name="app-build" content="20261206z68">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -883,6 +883,9 @@ $("#btnAuth").onclick = async () => {
           : e3.message.includes("full") ? "كود الدعوة ده خلص، اطلب كود جديد"
           : "مش عارف أنشئ الحساب");
       }
+      /* a signup that carried an invite code is a join: mark it so the join
+         marker lands in the DM with whoever invited him */
+      if (inv) { try { localStorage.setItem("sahra_just_joined", "1"); } catch(e){} }
       /* a fresh signup must leave a saved session behind, otherwise the next
          open drops him back on the login screen */
       var freshSes = null;
@@ -5661,8 +5664,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z67";
-  } catch(e){ return "20261206z67"; }
+    return (m && m.getAttribute("content")) || "20261206z68";
+  } catch(e){ return "20261206z68"; }
 })();
 async function checkBuild(){
   var to = 0;
