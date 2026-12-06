@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z59">
+<meta name="app-build" content="20261206z61">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -670,7 +670,7 @@ body{
   <!-- MAIN -->
   <main id="mainScreen" class="screen hidden">
     <header id="topbar">
-      <div class="avatar" id="meAvatar"></div>
+      <div class="avatar" id="meAvatar">🙂</div>
       <h2 id="topTitle">Sahret El3eila</h2>
       <button class="iconbtn hidden" id="btnBack" title="رجوع">→</button>
       <button class="iconbtn hidden" id="btnCallVoice" title="مكالمة صوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
@@ -707,7 +707,7 @@ body{
 <div id="callScreen" class="hidden">
   <video id="remoteVideo" class="hidden" autoplay playsinline></video>
   <div id="callGlass">
-    <div class="avatar" id="callAvatar"></div>
+    <div class="avatar" id="callAvatar">🙂</div>
     <div id="callName">—</div>
     <div id="callKind">مكالمة صوتية</div>
     <div id="callStatus">—</div>
@@ -804,14 +804,8 @@ function timeAgo(iso){
   if (s < 172800) return "أمس";
   return d.toLocaleDateString("ar-EG", { day:"numeric", month:"short" });
 }
-function profOf(id){ return profiles.find(p => p.id === id) || { nickname: "عضو" }; }
-function avHTML(p){
-  var u = p && p.avatar_url;
-  if (u) return '<img src="' + esc(u) + '" alt="">';
-  var n = String((p && (p.nickname || p.name)) || "").trim();
-  var ch = n ? n.charAt(0).toUpperCase() : "؟";
-  return '<span class="ini" style="width:100%;height:100%;display:grid;place-items:center;background:rgba(255,255,255,.16);font-weight:700">' + esc(ch) + '</span>';
-}
+function profOf(id){ return profiles.find(p => p.id === id) || { nickname: "عضو", emoji: "🙂" }; }
+function avHTML(p){ var u = p && p.avatar_url; return u ? '<img src="' + esc(u) + '" alt="">' : esc((p && p.emoji) || "🙂"); }
 
 /* ---------- auth ---------- */
 let mode = "login";
@@ -894,11 +888,17 @@ $("#btnAuth").onclick = async () => {
 /* ---------- boot ---------- */
 function cacheProfile(p){ try { localStorage.setItem("sahra_profile", JSON.stringify(p)); } catch(e){} }
 function cachedProfile(){ try { return JSON.parse(localStorage.getItem("sahra_profile") || "null"); } catch(e){ return null; } }
+function withTimeout(p, ms, fallback){
+  return Promise.race([
+    Promise.resolve(p).catch(function(){ return fallback; }),
+    new Promise(function(res){ setTimeout(function(){ res(fallback); }, ms); })
+  ]);
+}
 async function getSessionRetry(n){
   var tries = n || 3;
   for (var i = 0; i < tries; i++) {
     try {
-      var r = await sb.auth.getSession();
+      var r = await withTimeout(sb.auth.getSession(), 4000, null);
       if (r && r.data && r.data.session) return r.data.session;
     } catch(e){}
     if (i < tries - 1) await new Promise(function(res){ setTimeout(res, 1200); });
@@ -980,7 +980,7 @@ async function checkPendingCalls(){
 }
 async function bootAfterLogin(){
   var user = null;
-  try { var u = await sb.auth.getUser(); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
+  try { var u = await withTimeout(sb.auth.getUser(), 6000, null); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
   if (!user) { var s = await getSessionRetry(2); user = s ? s.user : null; }
   var hadSession = !!user;
   me = user;
@@ -1502,7 +1502,7 @@ function openFriendSheet(){
         const p = Array.isArray(data) ? data[0] : data;
         if (!p) throw new Error("not found");
         w.querySelector("#fsOut").innerHTML = `<div class="row" style="align-items:center;gap:10px">
-          <div class="avatar">${avHTML(p)}</div>
+          <div class="avatar">${p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")}</div>
           <div style="flex:1"><b>${esc(p.nickname)}</b><div class="small">هو ده اللي عايز تضيفه؟</div></div></div>
           <button class="btn blue" id="fsAdd" style="width:100%;margin-top:10px">أضف وابعتله رسالة</button>`;
         w.querySelector("#fsAdd").onclick = async function(){
@@ -1725,7 +1725,7 @@ function createGroupScreen(){
     var row = document.createElement("div");
     row.className = "row";
     row.style.cssText = "align-items:center;gap:10px;padding:8px 0";
-    row.innerHTML = '<div class="avatar">' + (avHTML(p)) + '</div>'
+    row.innerHTML = '<div class="avatar">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
       + '<b style="flex:1">' + esc(p.nickname) + '</b><span class="chk" style="font-size:20px">○</span>';
     row.onclick = function(){
       picked[p.id] = !picked[p.id];
@@ -2477,7 +2477,7 @@ function isEmojiOnly(t){
 }
 async function setMyEmoji(e){
   await sb.from("profiles").update({ emoji: e }).eq("id", me.id);
-  myProfile.emoji = e; const a = $("#meAvatar"); if (a) a.innerHTML = avHTML(myProfile);
+  myProfile.emoji = e; const a = $("#meAvatar"); if (a) a.textContent = e;
   renderMe(); renderFeed(); toast("\u0627\u062a\u063a\u064a\u0631");
 }
 
@@ -2921,7 +2921,7 @@ function openGroupInfo(){
       var p = profOf(id);
       var own = c.owner === id;
       return '<div class="row" style="align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06)">'
-        + '<div class="avatar" style="width:36px;height:36px;font-size:16px">' + (avHTML(p)) + '</div>'
+        + '<div class="avatar" style="width:36px;height:36px;font-size:16px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
         + '<b style="flex:1;font-size:14.5px">' + esc(p.nickname) + (id === me.id ? " (أنت)" : "") + '</b>'
         + (own ? '<span class="small" style="opacity:.7">أدمن</span>' : "")
         + ((owner && !own && id !== me.id) ? '<button class="btn ghost small" data-rm="' + esc(id) + '" style="color:#ff8b8b">شيل</button>' : "")
@@ -2971,7 +2971,7 @@ function openGroupInfo(){
       sh.innerHTML = '<b style="font-size:15px">ضيف مين للجروب؟</b>'
         + (pool.length ? pool.map(function(p){
             return '<div class="row" data-add="' + esc(p.id) + '" style="align-items:center;gap:10px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
-              + '<div class="avatar" style="width:34px;height:34px;font-size:15px">' + (avHTML(p)) + '</div>'
+              + '<div class="avatar" style="width:34px;height:34px;font-size:15px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
               + '<b style="flex:1;font-size:14.5px">' + esc(p.nickname) + '</b><span style="opacity:.45">+</span></div>';
           }).join("") : '<div class="small" style="opacity:.7;padding:10px">مفيش حد متوصل بيك لسه ينضاف.</div>')
         + '<button class="btn ghost" id="gaCancel" style="margin-top:6px">إلغاء</button>';
@@ -3178,7 +3178,7 @@ function openPeerInfo(c){
   w.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center">'
     + '<button class="btn ghost small" id="piClose">رجوع</button><b style="font-size:16px">معلومات الشخص</b><span style="width:56px"></span></div>'
     + '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:20px">'
-    + '<div class="avatar" style="width:92px;height:92px;font-size:42px">' + (avHTML(p)) + '</div>'
+    + '<div class="avatar" style="width:92px;height:92px;font-size:42px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
     + '<b style="font-size:18px;margin-top:6px">' + esc(p.nickname) + '</b>'
     + '<span class="small" style="opacity:.65">' + esc(presenceText(pid) || "مش متاح دلوقتي") + '</span>'
     + (blocked ? '<span class="small" style="color:#ff8b8b">محظور</span>' : '')
@@ -3695,7 +3695,7 @@ async function openCallLog(){
     var dirTxt = missed ? "فايتة" : (out ? "صادرة" : "واردة");
     var dur = (c.answered_at && c.ended_at) ? Math.max(1, Math.round((new Date(c.ended_at) - new Date(c.answered_at)) / 1000)) : 0;
     return '<div class="row" data-i="' + i + '" style="align-items:center;gap:10px;padding:10px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer">'
-      + '<div class="avatar" style="width:38px;height:38px;font-size:17px">' + (avHTML(p)) + '</div>'
+      + '<div class="avatar" style="width:38px;height:38px;font-size:17px">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(p.emoji || "🙂")) + '</div>'
       + '<div style="flex:1;min-width:0"><b style="display:block;font-size:14.5px;' + (missed ? "color:#ff8b8b" : "") + '">' + esc(p.nickname) + '</b>'
       + '<span class="small" style="opacity:.72">' + (out ? "↗" : "↙") + " " + dirTxt + " · مكالمة " + kindTxt + (dur ? " · " + fmtDur(dur) : "") + '</span></div>'
       + '<button class="btn ghost small" data-call="' + i + '" title="اتصل تاني" style="width:34px;height:34px;min-width:34px;border-radius:50%;padding:0;font-size:15px;display:flex;align-items:center;justify-content:center">📞</button>'
@@ -4392,12 +4392,15 @@ function renderMe(){
   c.innerHTML = `<div class="row"><div class="avatar" style="width:56px;height:56px;font-size:28px">${avHTML(myProfile)}</div>
       <div><b style="font-size:18px">${esc(myProfile.nickname)}</b><div class="small">عضو في Sahret El3eila</div></div></div>
     <button class="btn ghost small" id="btnAvatar" style="margin-top:12px">تغيير الصورة</button>
-    `;
+    <div style="margin-top:16px"><label class="f">غيّر الإيموجي بتاعك</label>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${["🙂","😎","🧔","👩","👨‍🦱","👵","👴","🧑‍🎓","👧","👦","🦁","🌸","⚽","🎨","💻","☕"].map(e=>`<button class="btn ghost small" data-emoji="${e}" style="padding:6px 10px">${e}</button>`).join("")}<button class="btn ghost small" id="btnMoreEmoji" style="padding:6px 10px">😊 المزيد</button></div></div>`;
   box.appendChild(c);
   c.querySelectorAll("[data-emoji]").forEach(b => b.onclick = async () => {
     await sb.from("profiles").update({ emoji: b.dataset.emoji }).eq("id", me.id);
     myProfile.emoji = b.dataset.emoji; $("#meAvatar").textContent = myProfile.emoji; renderMe(); renderFeed(); toast("اتغير");
   });
+  const bme = c.querySelector("#btnMoreEmoji");
+  if (bme) bme.onclick = () => openEmojiPanel("profile");
   const cur = Object.assign({}, THEME_DEF, myProfile.theme || {});
   cur.color = cur.color || cur.mine || cur.accent;
   const swRow = (label, key, list) => { const c0 = String(cur[key] || "").toLowerCase(); if (c0 && !list.some(x => x.toLowerCase() === c0)) list = [cur[key]].concat(list); return `<div style="margin-top:12px"><label class="f">${label}</label><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(col => `<button class="themesw${String(cur[key] || "").toLowerCase() === col.toLowerCase() ? " on" : ""}" data-theme="${key}" data-color="${col}" style="background:${col}"></button>`).join("")}</div></div>`; };
@@ -5554,25 +5557,76 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261206z60";
-async function checkBuild(){
+/* The build id has one source: the meta tag in the head. The script reads it
+   instead of keeping its own copy, so the two can never disagree and trap the
+   app in a reload. Every wait below is bounded: if the network stalls, the app
+   boots on the cached copy instead of sitting on the splash forever. */
+var APP_BUILD = (function(){
   try {
-    var attempted = sessionStorage.getItem("sahra_build_try") || "";
-    var r = await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store" });
+    var m = document.querySelector('meta[name="app-build"]');
+    return (m && m.getAttribute("content")) || "20261206z61";
+  } catch(e){ return "20261206z61"; }
+})();
+async function checkBuild(){
+  var to = 0;
+  try {
+    var attempted = "";
+    try { attempted = sessionStorage.getItem("sahra_build_try") || ""; } catch(e){}
+    try {
+      var q0 = new URLSearchParams(location.search || "");
+      if (q0.get("b")) attempted = q0.get("b");
+    } catch(e){}
+    var ctl = null;
+    try { if (window.AbortController) ctl = new AbortController(); } catch(e){ ctl = null; }
+    to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} }, 4000);
+    var r = await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store", signal: ctl ? ctl.signal : undefined });
+    clearTimeout(to); to = 0;
     var html = await r.text();
-    var m = html.match(/<meta name="app-build" content="([^"]+)"/);
-    var remote = m ? m[1] : "";
+    var mm = html.match(/<meta name="app-build" content="([^"]+)"/);
+    var remote = mm ? mm[1] : "";
     if (remote && remote !== APP_BUILD && attempted !== remote) {
-      sessionStorage.setItem("sahra_build_try", remote);
-      var u = location.pathname + "?v=" + remote;
-      location.replace(u);
+      try { sessionStorage.setItem("sahra_build_try", remote); } catch(e){}
+      var q1;
+      try { q1 = new URLSearchParams(location.search || ""); } catch(e){ q1 = null; }
+      var url;
+      if (q1) { q1.set("b", remote); url = location.pathname + "?" + q1.toString(); }
+      else { url = location.pathname + "?b=" + encodeURIComponent(remote); }
+      location.replace(url);
       return true;
     }
   } catch(e){}
+  if (to) { try { clearTimeout(to); } catch(e){} }
   return false;
 }
-
-checkBuild().then(function(reloading){ if (!reloading) boot(); }).catch(function(){ boot(); });
+/* boot exactly once, and never wait on the update check to do it */
+var __booted = false;
+function bootOnce(){
+  if (__booted) return;
+  __booted = true;
+  try { boot(); } catch(e){ try { console.error("boot error", e); } catch(_e){} }
+}
+/* if boot has not finished, lift the native splash anyway and, well after
+   that, say what is wrong instead of leaving a frozen picture on screen */
+(function bootGuard(){
+  var t0 = Date.now(), shown = false;
+  var iv = setInterval(function(){
+    if (window.BOOT_DONE) {
+      clearInterval(iv);
+      var st = document.getElementById("bootStuck");
+      if (st) { try { st.remove(); } catch(e){} }
+      return;
+    }
+    var age = Date.now() - t0;
+    if (age > 7000) { try { natReady(); } catch(e){} }
+    if (age > 20000 && !shown) {
+      shown = true;
+      try { natReady(); } catch(e){}
+      stuckScreen("مفيش نت. اتأكد إن النت شغال وجرب تاني.");
+    }
+  }, 500);
+})();
+setTimeout(bootOnce, 7000);
+checkBuild().then(function(reloading){ if (!reloading) bootOnce(); }).catch(function(){ bootOnce(); });
 </script>
 </body>
 </html>
