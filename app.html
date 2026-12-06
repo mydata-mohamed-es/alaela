@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z58">
+<meta name="app-build" content="20261206z59">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -522,7 +522,7 @@ body{
 .storyRing.add .av{border-style:dashed;border-color:rgba(255,255,255,.35);color:#9fb3d1}
 .storyRing .av img{width:100%;height:100%;object-fit:cover}
 .storyRing span{font-size:10.5px;opacity:.8;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#callFloat{position:fixed;left:14px;bottom:96px;width:104px;height:150px;border-radius:16px;overflow:hidden;z-index:79;background:#111214;box-shadow:0 12px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
+#callFloat{position:fixed;left:14px;bottom:96px;width:104px;height:150px;border-radius:16px;overflow:hidden;z-index:79;background:#111214;box-shadow:0 12px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;touch-action:none;will-change:transform;transition:none!important;-webkit-user-select:none;user-select:none}
 #callFloat.hidden{display:none}
 #callFloat video{display:block!important;width:100%;height:100%;object-fit:cover;position:static}
 #callFloat .cf-name{position:absolute;top:6px;right:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3847,7 +3847,16 @@ async function openStars(){
 (function(){
   var f = document.getElementById("callFloat");
   if (!f) return;
-  var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false;
+  var sx = 0, sy = 0, baseL = 0, baseT = 0, moved = false, dragging = false;
+  function clampPos(l, t){
+    var w = f.offsetWidth || 104, h = f.offsetHeight || 150;
+    return [Math.min(Math.max(4, l), innerWidth - w - 4), Math.min(Math.max(4, t), innerHeight - h - 4)];
+  }
+  function place(l, t){
+    f.style.left = l + "px"; f.style.top = t + "px";
+    f.style.bottom = "auto"; f.style.right = "auto";
+    f.style.transform = "none";
+  }
   function save(){
     var r = f.getBoundingClientRect();
     try { localStorage.setItem("alaela:cfPos", JSON.stringify({ l: r.left, t: r.top })); } catch(e){}
@@ -3856,34 +3865,44 @@ async function openStars(){
     var p = null;
     try { p = JSON.parse(localStorage.getItem("alaela:cfPos") || "null"); } catch(e){}
     if (!p) return;
-    var w = f.offsetWidth || 104, h = f.offsetHeight || 150;
-    var l = Math.min(Math.max(4, p.l), innerWidth - w - 4), t = Math.min(Math.max(4, p.t), innerHeight - h - 4);
-    f.style.left = l + "px"; f.style.top = t + "px"; f.style.bottom = "auto"; f.style.right = "auto";
+    var c = clampPos(p.l, p.t);
+    place(c[0], c[1]);
   };
   f.addEventListener("pointerdown", function(e){
     if (e.target && e.target.closest && e.target.closest("button")) return;
     dragging = true; moved = false;
     var r = f.getBoundingClientRect();
-    sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+    baseL = r.left; baseT = r.top;
+    sx = e.clientX; sy = e.clientY;
+    f.style.left = baseL + "px"; f.style.top = baseT + "px";
+    f.style.bottom = "auto"; f.style.right = "auto";
+    f.style.transform = "translate3d(0,0,0)";
     try { f.setPointerCapture(e.pointerId); } catch(err){}
   });
   f.addEventListener("pointermove", function(e){
     if (!dragging) return;
     var dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    if (!moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     moved = true;
-    var w = f.offsetWidth || 104, h = f.offsetHeight || 150;
-    var l = Math.min(Math.max(4, ox + dx), innerWidth - w - 4);
-    var t = Math.min(Math.max(4, oy + dy), innerHeight - h - 4);
-    f.style.left = l + "px"; f.style.top = t + "px"; f.style.bottom = "auto"; f.style.right = "auto";
+    var c = clampPos(baseL + dx, baseT + dy);
+    f.style.transform = "translate3d(" + (c[0] - baseL) + "px," + (c[1] - baseT) + "px,0)";
     if (e.cancelable) e.preventDefault();
   });
-  f.addEventListener("pointerup", function(){
+  function finish(){
     if (!dragging) return;
     dragging = false;
-    if (moved) { save(); f.dataset.dragged = "1"; setTimeout(function(){ delete f.dataset.dragged; }, 450); }
-  });
-  f.addEventListener("pointercancel", function(){ dragging = false; });
+    if (moved) {
+      var r = f.getBoundingClientRect();
+      place(r.left, r.top);
+      save();
+      f.dataset.dragged = "1";
+      setTimeout(function(){ delete f.dataset.dragged; }, 450);
+    } else {
+      f.style.transform = "none";
+    }
+  }
+  f.addEventListener("pointerup", finish);
+  f.addEventListener("pointercancel", function(){ dragging = false; f.style.transform = "none"; });
   f.addEventListener("click", function(e){
     if (moved || f.dataset.dragged) { e.stopPropagation(); e.preventDefault(); moved = false; }
   }, true);
