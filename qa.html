@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z70">
+<meta name="app-build" content="20261206z71">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -509,7 +509,8 @@ body{
 @keyframes rp{50%{opacity:.25}}
 #recTime{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;flex:1}
 #recBar .rbtn{width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;font-size:16px;flex:0 0 auto}
-#recBar .hint{font-size:12px;color:rgba(255,255,255,.62);margin-inline-start:2px}
+#recBar .hint{font-size:12px;color:rgba(255,255,255,.62);flex:1;text-align:center;margin:0 4px}
+#recBar #recTime{flex:0 0 auto;min-width:44px;text-align:center}
 #recBar.cancel .hint{color:#ff6b6b}
 #recBar.cancel{background:rgba(46,16,18,.96)}
 #recBar.cancel #recDot{background:#ff6b6b}
@@ -603,7 +604,10 @@ body{
 .fwdchip{display:inline-block;font-size:10px;color:#92eeff;background:rgba(146,238,255,.12);border:1px solid rgba(146,238,255,.26);padding:2px 7px;border-radius:9px;margin-bottom:4px}
 .bubble.mine .fwdchip{color:#2c5fd0;background:rgba(82,133,250,.12);border-color:rgba(82,133,250,.3)}
 .conv .pinmark{font-size:10px;margin-inline-start:5px}
-.conv .mutemark{font-size:11px;margin-inline-end:3px}
+.conv .tk{font-size:11px;margin-inline-end:4px;color:#9fb3cf;font-variant-numeric:tabular-nums}
+.tk.read{color:#7fb2ff}
+.tk.dim{color:rgba(255,255,255,.45)}
+.mutemark{font-size:11px;margin-inline-end:3px}
 .conv.pinned{background:linear-gradient(90deg,rgba(82,133,250,.11),rgba(82,133,250,0))}
 #searchWrap{position:fixed;inset:0;z-index:68;background:rgba(6,9,14,.78);backdrop-filter:blur(16px);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px 12px}
 #searchWrap .sw-head{display:flex;gap:8px;align-items:center}
@@ -1136,6 +1140,24 @@ async function loadAllInner(){
   purgeExpired();
 }
 
+function previewTicks(m){
+  /* WhatsApp shows your own message's state in the list: one tick sent,
+     two delivered, two blue read */
+  if (!m || m._queued) return '<span class="tk dim">🕘</span>';
+  if (m.read_at) return '<span class="tk read">✓✓</span>';
+  if (m.delivered_at) return '<span class="tk">✓✓</span>';
+  return '<span class="tk dim">✓</span>';
+}
+function previewOf(c, m){
+  var body = esc(msgPreview(m)) + (m.forwarded && m.body ? "" : (m.forwarded ? " 📨" : ""));
+  if (m.sender_id === me.id) return previewTicks(m) + "أنت: " + body;
+  if (c && c.kind === "group") {
+    var sp = profOf(m.sender_id);
+    var sn = (sp && sp.nickname) ? String(sp.nickname) : "";
+    if (sn) return esc(sn) + ": " + body;
+  }
+  return body;
+}
 function msgPreview(m){
   if (!m) return "";
   if (m.body) return m.body;
@@ -1495,6 +1517,7 @@ async function loadUnreadCounts(){
 }
 function unreadCount(c){
   if (!c || !c.id) return 0;
+  if ((PREFS[c.id] || {}).unread_mark) return 1;
   if (UNREAD && typeof UNREAD[c.id] === "number") return UNREAD[c.id];
   const mark = readMark(c.id);
   return (window._msgs || []).filter(m => m.conversation_id === c.id && m.sender_id !== me.id && m.created_at > mark && !isExpiredMsg(m)).length;
@@ -1675,7 +1698,7 @@ function renderChats(){
     const rp = PREFS[c.id] || {};
     if (rp.pinned_at) node.classList.add("pinned");
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.system_kind ? esc(msgPreview(m)) : (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m) + (m.forwarded && m.body ? "" : (m.forwarded ? " 📨" : "")))) : "ابدأ الكلام")}</span></div>
+      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.system_kind ? esc(msgPreview(m)) : previewOf(c, m)) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     attachLongPress(node, () => openRowMenu(c));
@@ -1860,6 +1883,7 @@ async function openConv(c){
   showView("thread");
   $("#bottomnav").classList.add("hidden");
   markRead(c.id);
+  try { if ((PREFS[c.id] || {}).unread_mark) setConvPref(c.id, { unread_mark: false }); } catch(e){}
   $("#topTitle").innerHTML = esc(convTitle(c)) + (c.kind === "group" ? '<div class="small" style="font-weight:400;margin-top:2px;opacity:.65">اضغط لمعلومات الجروب</div>' : '<div class="small" id="peerStatus" style="font-weight:400;margin-top:2px">' + (presenceText(callPeerId(c)) || "&nbsp;") + '</div>');
   $("#topTitle").style.cursor = "pointer";
   $("#topTitle").onclick = c.kind === "group" ? openGroupInfo : function(){ openPeerInfo(c); };
@@ -2356,6 +2380,8 @@ function openRowMenu(c) {
     + '<button data-a="mute">' + (pref.muted ? L('إلغاء الكتم', 'Unmute') : L('كتم الإشعارات', 'Mute')) + '</button>'
     + '<button data-a="wall">' + L('خلفية الشات', 'Chat wallpaper') + '</button>'
     + '<button data-a="archive">' + (pref.archived ? L('إلغاء الأرشفة', 'Unarchive') : L('أرشفة', 'Archive')) + '</button>'
+    + '<button data-a="read">' + L('تحديد كمقروء', 'Mark as read') + '</button>'
+    + '<button data-a="unread">' + L('تحديد كغير مقروء', 'Mark as unread') + '</button>'
     + '<button data-a="clear">' + L('مسح الرسايل', 'Clear messages') + '</button>'
     + '<button data-a="delete" class="danger">' + L('حذف الشات', 'Delete chat') + '</button>'
     + '<button data-a="cancel">' + L('إلغاء', 'Cancel') + '</button>';
@@ -2386,6 +2412,21 @@ function openRowMenu(c) {
         await setConvPref(c.id, { archived: !pref.archived });
         toast(pref.archived ? L('رجع للشات', 'Moved back') : L('اتأرشف', 'Archived'));
         renderChats();
+        return;
+      }
+      if (a === 'read') {
+        try { await markReadServer(c.id); } catch(e){}
+        markRead(c.id);
+        await setConvPref(c.id, { unread_mark: false });
+        await refreshConvs();
+        toast(L('اتقريت', 'Marked as read'));
+        return;
+      }
+      if (a === 'unread') {
+        await setConvPref(c.id, { unread_mark: true });
+        markRead(c.id);
+        renderChats();
+        toast(L('اتعلمت كغير مقروء', 'Marked as unread'));
         return;
       }
       if (a === 'clear') {
@@ -2437,7 +2478,7 @@ async function renderThread(){
   box.innerHTML = dmBannerHTML(currentConv) + `<div id="msgs"></div>
     <div id="replybar" class="replybar hidden"></div>
     <div id="sendbar"><div id="inputBar"><button class="inbtn" id="btnEmoji" aria-label="إيموجي">😊</button><button class="inbtn" id="btnSticker" aria-label="ستيكر">☺</button><textarea id="chatInput" rows="1" placeholder="اكتب رسالة..." autocomplete="off"></textarea><button class="inbtn" id="btnChatPhoto" aria-label="صورة">📷</button></div><button class="roundbtn" id="btnMic" aria-label="تسجيل">🎤</button><button class="roundbtn send hidden" id="btnSend" aria-label="إرسال">➤</button></div>
-    <div id="recBar" class="hidden"><span id="recDot"></span><span id="recTime">0:00</span><span class="hint">اسحب للإلغاء</span><button class="rbtn send" id="recSend">➤</button><button class="rbtn" id="recCancel">✕</button></div>`;
+    <div id="recBar" class="hidden"><button class="rbtn send" id="recSend">➤</button><span class="hint">اسحب للإلغاء</span><span id="recDot"></span><span id="recTime">0:00</span><button class="rbtn" id="recCancel">✕</button></div>`;
   const mbox = $("#msgs");
   const hidden = hiddenForMe();
   const visible = msgs.filter(m => !hidden.includes(m.id));
@@ -5745,8 +5786,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z70";
-  } catch(e){ return "20261206z70"; }
+    return (m && m.getAttribute("content")) || "20261206z71";
+  } catch(e){ return "20261206z71"; }
 })();
 async function checkBuild(){
   var to = 0;
