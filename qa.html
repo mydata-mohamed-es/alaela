@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z65">
+<meta name="app-build" content="20261206z66">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1641,7 +1641,7 @@ function renderChats(){
     const rp = PREFS[c.id] || {};
     if (rp.pinned_at) node.classList.add("pinned");
     node.innerHTML = `<div class="avatar">${av}</div>
-      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m) + (m.forwarded && m.body ? "" : (m.forwarded ? " 📨" : ""))) : "ابدأ الكلام")}</span></div>
+      <div class="t"><b>${esc(title)}${rp.pinned_at ? '<span class="pinmark">📌</span>' : ''}</b><span>${rp.muted ? '<span class="mutemark">🔇</span>' : ''}${qn ? "⏱ رسالة في الانتظار" : (m ? (m.system_kind ? esc(msgPreview(m)) : (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m) + (m.forwarded && m.body ? "" : (m.forwarded ? " 📨" : "")))) : "ابدأ الكلام")}</span></div>
       <div class="meta"><span class="time">${m ? timeAgo(m.created_at) : ""}</span>${un ? `<span class="badge">${un > 99 ? "99+" : un}</span>` : ""}</div>`;
     node.onclick = () => openConv(c);
     attachLongPress(node, () => openRowMenu(c));
@@ -1702,7 +1702,7 @@ function renderGroups(){
     var members = (c.conversation_members || []).length;
     node.innerHTML = '<div class="avatar">' + av + '</div>'
       + '<div class="t"><b>' + esc(c.title || "جروب") + '</b><span>' + members + ' أعضاء · '
-      + (m ? (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m)) : "ابدأ الكلام") + '</span></div>'
+      + (m ? (m.system_kind ? esc(msgPreview(m)) : (m.sender_id === me.id ? "أنت: " : "") + esc(msgPreview(m))) : "ابدأ الكلام") + '</span></div>'
       + '<div class="meta"><span class="time">' + (m ? timeAgo(m.created_at) : "") + '</span>' + (un ? '<span class="badge">' + (un > 99 ? "99+" : un) + '</span>' : '') + '</div>';
     node.onclick = function(){ openConv(c); };
     box.appendChild(node);
@@ -5643,8 +5643,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z65";
-  } catch(e){ return "20261206z65"; }
+    return (m && m.getAttribute("content")) || "20261206z66";
+  } catch(e){ return "20261206z66"; }
 })();
 async function checkBuild(){
   var to = 0;
