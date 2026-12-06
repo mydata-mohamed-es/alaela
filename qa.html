@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z85">
+<meta name="app-build" content="20261206z86">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -92,7 +92,7 @@ label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 6px 6px}
 #topbar{padding:10px 12px 8px;display:flex;align-items:center;gap:6px}
 #topbar h2{margin:0;font-size:17px;flex:1;font-weight:800}
 #views{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:104px}
+.view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:140px}
 #threadView{overflow:hidden;padding-bottom:0;display:flex;flex-direction:column}
 #threadView #msgs{flex:1;min-height:0}
 #threadView #sendbar{flex:0 0 auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -2249,7 +2249,7 @@ async function sendVoice(blob, ms){
 }
 
 /* ---------- languages ---------- */
-var LANGS = [["ar", "العربية"], ["en", "English"], ["fr", "Français"], ["es", "Español"], ["tr", "Türkçe"]];
+var LANGS = [["ar", "العربية"], ["en", "English"], ["tr", "Türkçe"]];
 var LANG = "ar";
 var DICT = {
   "الدردشة": { en: "Chats", fr: "Discussions", es: "Chats", tr: "Sohbetler" },
@@ -6028,8 +6028,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z85";
-  } catch(e){ return "20261206z85"; }
+    return (m && m.getAttribute("content")) || "20261206z86";
+  } catch(e){ return "20261206z86"; }
 })();
 async function checkBuild(){
   var to = 0;
