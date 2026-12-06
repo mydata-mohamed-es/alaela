@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z84">
+<meta name="app-build" content="20261206z85">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4825,6 +4825,28 @@ function renderMe(){
     + `<div style="margin-top:16px"><label class="f">${L("اللغة", "Language")}</label>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${LANGS.map(function(l){ return '<button class="btn ' + (LANG === l[0] ? 'blue' : 'ghost') + ' small" data-lang="' + l[0] + '">' + l[1] + '</button>'; }).join("")}</div></div>`;
   box.appendChild(st);
+  var blkCard = el("div", "glass card");
+  var bIds = Object.keys(BLOCKS || {});
+  blkCard.innerHTML = '<b style="font-size:14px">المحظورين</b><div class="small" style="margin-top:6px">'
+    + (bIds.length ? "مش هيشوفوك ومش هتشوفهم، ومش هيقدروا يبعتولك." : "مفيش حد محظور.")
+    + '</div>'
+    + bIds.map(function(id){
+        var p = profOf(id);
+        return '<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px;gap:10px">'
+          + '<div class="row" style="gap:10px;align-items:center;min-width:0"><div class="avatar" style="width:32px;height:32px;min-width:32px">' + avHTML(p) + '</div>'
+          + '<b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.nickname) + '</b></div>'
+          + '<button class="btn ghost small" data-unblock="' + id + '" style="padding:6px 10px;flex:0 0 auto">فك الحظر</button></div>';
+      }).join("");
+  box.appendChild(blkCard);
+  blkCard.querySelectorAll("[data-unblock]").forEach(function(b){
+    b.onclick = async function(){
+      var r = await sb.rpc("unblock_user", { p_uid: b.dataset.unblock });
+      if (r.error) return toast("مش عارف أفك الحظر");
+      delete BLOCKS[b.dataset.unblock];
+      toast("اتفك الحظر");
+      renderMe();
+    };
+  });
 
   const stNotif = st.querySelector("#stNotif");
   if (stNotif) stNotif.onclick = () => { if (!nativeOpen("notif")) toast("افتح التطبيق على الأندرويد"); };
@@ -6006,8 +6028,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z84";
-  } catch(e){ return "20261206z84"; }
+    return (m && m.getAttribute("content")) || "20261206z85";
+  } catch(e){ return "20261206z85"; }
 })();
 async function checkBuild(){
   var to = 0;
