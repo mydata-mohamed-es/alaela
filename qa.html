@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z77">
+<meta name="app-build" content="20261206z78">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -463,9 +463,9 @@ body{
 }
 .cbtn.on{background:linear-gradient(180deg,var(--blue) 0%,var(--blue-deep) 100%);color:#fff;border-color:rgba(146,238,255,.5)}
 .cbtn.danger{
-  background:linear-gradient(180deg,rgba(30,38,50,.96),rgba(10,13,19,.96));
-  border-color:rgba(146,238,255,.35);
-  box-shadow:0 8px 20px rgba(0,0,0,.6), 0 0 14px rgba(146,238,255,.18);
+  background:linear-gradient(180deg,#f0595f 0%,#c9333a 100%);
+  border-color:rgba(255,255,255,.45);
+  box-shadow:0 10px 24px rgba(201,51,58,.5), inset 0 1px 0 rgba(255,255,255,.35);
 }
 #updateBar{
   background:linear-gradient(180deg,rgba(30,38,50,.96),rgba(12,16,23,.96));
@@ -5191,8 +5191,9 @@ function renderCall(){
   var p = profOf(call.peerId);
   $("#callName").textContent = p.nickname || "عضو";
   $("#callAvatar").innerHTML = avHTML(p);
-  $("#callKind").textContent = call.kind === "video" ? "مكالمة فيديو" : "مكالمة صوتية";
   var incoming = call.state === "incoming";
+  $("#callKind").textContent = incoming ? "" : (call.kind === "video" ? "مكالمة فيديو" : "مكالمة صوتية");
+  $("#callKind").style.display = incoming ? "none" : "";
   var video = call.kind === "video";
   $("#btnAccept").classList.toggle("hidden", !incoming);
   $("#btnDecline").classList.toggle("hidden", !incoming);
@@ -5964,8 +5965,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z77";
-  } catch(e){ return "20261206z77"; }
+    return (m && m.getAttribute("content")) || "20261206z78";
+  } catch(e){ return "20261206z78"; }
 })();
 async function checkBuild(){
   var to = 0;
