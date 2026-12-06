@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z74">
+<meta name="app-build" content="20261206z75">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3887,8 +3887,8 @@ function openStoryViewer(uid){
     w.innerHTML = '<div id="stvBars" style="display:flex;gap:4px;padding:2px 2px 0">' + bars + '</div>'
       + '<div class="row" style="justify-content:space-between;align-items:center;padding:10px 4px 8px">'
       + '<div class="row" style="gap:8px;align-items:center;min-width:0"><div class="avatar" style="width:32px;height:32px;font-size:15px">' + avHTML(p) + '</div>'
-      + '<b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(who) + '</b>'
-      + '<span class="small" style="opacity:.62;white-space:nowrap">' + timeAgo(s.created_at) + '</span></div>'
+      + '<b style="font-size:14.5px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(who) + '</b>'
+      + '<span class="small" style="flex:0 0 auto;opacity:.62;white-space:nowrap">' + timeAgo(s.created_at) + '</span></div>'
       + '<div class="row" style="gap:6px;align-items:center;flex:0 0 auto">'
       + (uid === me.id ? '<button class="btn ghost small" id="stvMore" style="padding:3px 10px;font-size:16px">⋮</button>' : '')
       + '<button class="btn ghost small" id="stvClose" style="padding:3px 12px;font-size:15px">✕</button></div>'
@@ -3896,7 +3896,8 @@ function openStoryViewer(uid){
       + '<div id="stvStage" style="position:relative;flex:1;border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:18px;background:' + (s.bg || ST_BG[0]) + '">'
       + (s.image_url ? '<img src="' + esc(s.image_url) + '" alt="" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:10px">' : '')
       + (s.body ? '<div style="' + (s.image_url ? 'position:absolute;left:0;right:0;bottom:0;padding:16px 16px 18px;background:linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,0));' : '') + 'font-size:' + (s.image_url ? '16px' : '23px') + ';text-align:center;line-height:1.6;white-space:pre-wrap">' + esc(s.body) + '</div>' : '')
-      + '</div>';
+      + '</div>'
+      + (uid === me.id ? '<button class="btn ghost small" id="stvSeen" style="margin:10px auto 0;display:block;font-size:12.5px;opacity:.85"></button>' : '');
     var cl = w.querySelector("#stvClose"); if (cl) cl.onclick = close;
     var mo = w.querySelector("#stvMore"); if (mo) mo.onclick = function(){ openStoryMenu(s); };
     var stage = w.querySelector("#stvStage");
@@ -3913,7 +3914,35 @@ function openStoryViewer(uid){
       if (e.clientX - r.left < r.width * 0.3) prev(); else next();
     });
     stage.addEventListener("pointercancel", function(){ paused = false; });
+    if (uid === me.id) {
+      sb.from("story_views").select("user_id,created_at").eq("story_id", s.id).then(function(r){
+        var rows = (r && r.data) || [];
+        var bar = w.querySelector("#stvSeen");
+        if (!bar) return;
+        bar.textContent = rows.length ? ("👁 شوهدت بواسطة " + rows.length) : "👁 لسه محدش شافها";
+        bar.onclick = function(){ openSeenSheet(rows); };
+      }, function(){});
+    } else {
+      try { sb.from("story_views").upsert({ story_id: s.id, user_id: me.id }, { onConflict: "story_id,user_id", ignoreDuplicates: true }); } catch(e){}
+    }
     startBar();
+  }
+  function openSeenSheet(rows){
+    var old3 = document.getElementById("stvSeenSheet"); if (old3) old3.remove();
+    var ov = el("div", ""); ov.id = "stvSeenSheet";
+    ov.style.cssText = "position:fixed;inset:0;z-index:591;background:rgba(0,0,0,.45);display:flex;align-items:flex-end";
+    var sh = el("div", "sheet");
+    sh.style.cssText = "width:100%;max-height:60vh;overflow:auto;background:rgba(20,23,30,.98);border-radius:18px 18px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.14)";
+    var list = (rows || []).map(function(r){
+      var p = profOf(r.user_id) || {};
+      return '<div class="row" style="gap:10px;align-items:center;padding:8px 6px"><div class="avatar" style="width:34px;height:34px;font-size:16px">' + avHTML(p) + '</div><b style="font-size:14px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.nickname || "—") + '</b><span class="small" style="flex:0 0 auto;opacity:.6">' + timeAgo(r.created_at) + '</span></div>';
+    }).join("");
+    sh.innerHTML = '<b style="display:block;text-align:center;font-size:14px;opacity:.8;padding:6px 0 10px">' + (rows && rows.length ? ("شوهدت بواسطة " + rows.length) : "لسه محدش شافها") + '</b>'
+      + (list || '<div class="small" style="text-align:center;opacity:.6;padding:12px">محدش فتح الحالة لسه</div>')
+      + '<button data-k="x" style="width:100%;background:none;border:0;color:#eef3fb;font-family:inherit;font-size:15px;padding:14px 10px;text-align:center;border-radius:12px;margin-top:6px">إغلاق</button>';
+    ov.appendChild(sh); document.body.appendChild(ov);
+    ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+    sh.querySelector('[data-k="x"]').onclick = function(){ ov.remove(); };
   }
   function openStoryMenu(s){
     var old2 = document.getElementById("stvMenu"); if (old2) old2.remove();
@@ -5916,8 +5945,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z74";
-  } catch(e){ return "20261206z74"; }
+    return (m && m.getAttribute("content")) || "20261206z75";
+  } catch(e){ return "20261206z75"; }
 })();
 async function checkBuild(){
   var to = 0;
