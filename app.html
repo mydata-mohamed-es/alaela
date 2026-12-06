@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z59">
+<meta name="app-build" content="20261206z61">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -888,11 +888,17 @@ $("#btnAuth").onclick = async () => {
 /* ---------- boot ---------- */
 function cacheProfile(p){ try { localStorage.setItem("sahra_profile", JSON.stringify(p)); } catch(e){} }
 function cachedProfile(){ try { return JSON.parse(localStorage.getItem("sahra_profile") || "null"); } catch(e){ return null; } }
+function withTimeout(p, ms, fallback){
+  return Promise.race([
+    Promise.resolve(p).catch(function(){ return fallback; }),
+    new Promise(function(res){ setTimeout(function(){ res(fallback); }, ms); })
+  ]);
+}
 async function getSessionRetry(n){
   var tries = n || 3;
   for (var i = 0; i < tries; i++) {
     try {
-      var r = await sb.auth.getSession();
+      var r = await withTimeout(sb.auth.getSession(), 4000, null);
       if (r && r.data && r.data.session) return r.data.session;
     } catch(e){}
     if (i < tries - 1) await new Promise(function(res){ setTimeout(res, 1200); });
@@ -974,7 +980,7 @@ async function checkPendingCalls(){
 }
 async function bootAfterLogin(){
   var user = null;
-  try { var u = await sb.auth.getUser(); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
+  try { var u = await withTimeout(sb.auth.getUser(), 6000, null); user = u && u.data ? u.data.user : null; } catch(e){ user = null; }
   if (!user) { var s = await getSessionRetry(2); user = s ? s.user : null; }
   var hadSession = !!user;
   me = user;
@@ -5551,25 +5557,76 @@ document.addEventListener("touchend", function(){
 
 
 /* ---------- auto update: never run a stale cached copy ---------- */
-var APP_BUILD = "20261206z58";
-async function checkBuild(){
+/* The build id has one source: the meta tag in the head. The script reads it
+   instead of keeping its own copy, so the two can never disagree and trap the
+   app in a reload. Every wait below is bounded: if the network stalls, the app
+   boots on the cached copy instead of sitting on the splash forever. */
+var APP_BUILD = (function(){
   try {
-    var attempted = sessionStorage.getItem("sahra_build_try") || "";
-    var r = await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store" });
+    var m = document.querySelector('meta[name="app-build"]');
+    return (m && m.getAttribute("content")) || "20261206z61";
+  } catch(e){ return "20261206z61"; }
+})();
+async function checkBuild(){
+  var to = 0;
+  try {
+    var attempted = "";
+    try { attempted = sessionStorage.getItem("sahra_build_try") || ""; } catch(e){}
+    try {
+      var q0 = new URLSearchParams(location.search || "");
+      if (q0.get("b")) attempted = q0.get("b");
+    } catch(e){}
+    var ctl = null;
+    try { if (window.AbortController) ctl = new AbortController(); } catch(e){ ctl = null; }
+    to = setTimeout(function(){ try { if (ctl) ctl.abort(); } catch(e){} }, 4000);
+    var r = await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store", signal: ctl ? ctl.signal : undefined });
+    clearTimeout(to); to = 0;
     var html = await r.text();
-    var m = html.match(/<meta name="app-build" content="([^"]+)"/);
-    var remote = m ? m[1] : "";
+    var mm = html.match(/<meta name="app-build" content="([^"]+)"/);
+    var remote = mm ? mm[1] : "";
     if (remote && remote !== APP_BUILD && attempted !== remote) {
-      sessionStorage.setItem("sahra_build_try", remote);
-      var u = location.pathname + "?v=" + remote;
-      location.replace(u);
+      try { sessionStorage.setItem("sahra_build_try", remote); } catch(e){}
+      var q1;
+      try { q1 = new URLSearchParams(location.search || ""); } catch(e){ q1 = null; }
+      var url;
+      if (q1) { q1.set("b", remote); url = location.pathname + "?" + q1.toString(); }
+      else { url = location.pathname + "?b=" + encodeURIComponent(remote); }
+      location.replace(url);
       return true;
     }
   } catch(e){}
+  if (to) { try { clearTimeout(to); } catch(e){} }
   return false;
 }
-
-checkBuild().then(function(reloading){ if (!reloading) boot(); }).catch(function(){ boot(); });
+/* boot exactly once, and never wait on the update check to do it */
+var __booted = false;
+function bootOnce(){
+  if (__booted) return;
+  __booted = true;
+  try { boot(); } catch(e){ try { console.error("boot error", e); } catch(_e){} }
+}
+/* if boot has not finished, lift the native splash anyway and, well after
+   that, say what is wrong instead of leaving a frozen picture on screen */
+(function bootGuard(){
+  var t0 = Date.now(), shown = false;
+  var iv = setInterval(function(){
+    if (window.BOOT_DONE) {
+      clearInterval(iv);
+      var st = document.getElementById("bootStuck");
+      if (st) { try { st.remove(); } catch(e){} }
+      return;
+    }
+    var age = Date.now() - t0;
+    if (age > 7000) { try { natReady(); } catch(e){} }
+    if (age > 20000 && !shown) {
+      shown = true;
+      try { natReady(); } catch(e){}
+      stuckScreen("مفيش نت. اتأكد إن النت شغال وجرب تاني.");
+    }
+  }, 500);
+})();
+setTimeout(bootOnce, 7000);
+checkBuild().then(function(reloading){ if (!reloading) bootOnce(); }).catch(function(){ bootOnce(); });
 </script>
 </body>
 </html>
