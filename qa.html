@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z78">
+<meta name="app-build" content="20261206z79">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -245,8 +245,8 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 #localVideo{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:92px;height:128px;
   object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.28);z-index:3;background:#111}
 #localVideo.hidden{display:none}
-#callBtns{position:relative;z-index:3;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-bottom:2vh}
-#callBtns .cwrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:66px}
+#callBtns{position:relative;z-index:3;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:2vh}
+#callBtns .cwrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:62px}
 #callBtns .cwrap:has(> .cbtn.hidden){display:none}
 #callBtns .clbl{font-size:11.5px;color:rgba(255,255,255,.82);white-space:nowrap;text-align:center}
 .cbtn{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.20);
@@ -5176,12 +5176,14 @@ function stopRing(){
 (function(){
   var box = document.getElementById("callBtns"); if (!box) return;
   var LBL = { btnMute: "كتم", btnCam: "فيديو", btnFlip: "تبديل", btnUp: "رجوع", btnMin: "تصغير", btnHangup: "إنهاء", btnAccept: "رد", btnDecline: "رفض", btnSpeaker: "مكبر الصوت" };
+  var ORD = { btnMute: 1, btnSpeaker: 2, btnHangup: 3, btnMin: 4, btnCam: 5, btnFlip: 6, btnUp: 7, btnAccept: 1, btnDecline: 2 };
   Array.prototype.slice.call(box.querySelectorAll(".cbtn")).forEach(function(b){
     if (b.parentNode && b.parentNode.className === "cwrap") return;
     var w = document.createElement("div"); w.className = "cwrap";
     b.parentNode.insertBefore(w, b); w.appendChild(b);
     var sp = document.createElement("span"); sp.className = "clbl"; sp.textContent = LBL[b.id] || "";
     w.appendChild(sp);
+    w.style.order = String(ORD[b.id] || 9);
   });
 })();
 function renderCall(){
@@ -5965,8 +5967,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z78";
-  } catch(e){ return "20261206z78"; }
+    return (m && m.getAttribute("content")) || "20261206z79";
+  } catch(e){ return "20261206z79"; }
 })();
 async function checkBuild(){
   var to = 0;
