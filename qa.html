@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z79">
+<meta name="app-build" content="20261206z80">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5391,9 +5391,18 @@ function onIncoming(row){
   renderCall();
   startRing("incoming");
   call.ringTimer = setTimeout(function(){ if (call && !call.startedAt) endCall("missed"); }, 45000);
-  sb.from("calls").select("status").eq("id", row.id).single().then(function(rr){
-    if (rr && rr.data && rr.data.status && rr.data.status !== "ringing" && call && call.id === row.id) endCall("ended");
-  }, function(){});
+  var ringCheck = function(){
+    if (!call || call.id !== row.id || call.state !== "incoming") { clearInterval(call.ringPoll); return; }
+    sb.from("calls").select("status").eq("id", row.id).single().then(function(rr){
+      var st = rr && rr.data && rr.data.status;
+      if (!st || st === "ringing") return;
+      if (!call || call.id !== row.id || call.state !== "incoming") { clearInterval(call.ringPoll); return; }
+      clearInterval(call.ringPoll);
+      endCall(st === "declined" ? "declined" : "ended");
+    }, function(){});
+  };
+  ringCheck();
+  call.ringPoll = setInterval(ringCheck, 2500);
 }
 
 function setSpeaker(on){
@@ -5591,7 +5600,7 @@ async function endCall(reason, msg){
   var c = call;
   stopRing();
   call = null;
-  clearTimeout(c.ringTimer); clearInterval(callTick);
+  clearTimeout(c.ringTimer); clearInterval(callTick); clearInterval(c.ringPoll);
   callAudio(false);
   try { if (c.pc) c.pc.close(); } catch(e){}
   try { if (c.local) c.local.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
@@ -5967,8 +5976,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z79";
-  } catch(e){ return "20261206z79"; }
+    return (m && m.getAttribute("content")) || "20261206z80";
+  } catch(e){ return "20261206z80"; }
 })();
 async function checkBuild(){
   var to = 0;
