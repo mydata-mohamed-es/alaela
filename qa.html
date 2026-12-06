@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z62">
+<meta name="app-build" content="20261206z63">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -359,6 +359,13 @@ body{
   box-shadow:0 10px 26px rgba(31,72,180,.5), 0 0 16px rgba(146,238,255,.22), inset 0 1px 0 rgba(255,255,255,.35);
 }
 .bubble .stamp{opacity:.65}
+/* v1.6 WhatsApp shapes: day separators and message grouping */
+.daysep{display:flex;justify-content:center;margin:10px 0 4px}
+.daysep span{font-size:11.5px;letter-spacing:.2px;color:rgba(255,255,255,.72);
+  background:rgba(20,26,36,.72);border:1px solid rgba(255,255,255,.12);
+  padding:4px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.bubble.grp-top{border-start-start-radius:7px}
+.bubble.grp-bot{border-end-start-radius:7px}
 /* v1.4 message status ticks */
 .tick{width:14px;height:14px;vertical-align:-2px;margin-inline-start:5px;opacity:.5;display:inline-block}
 .tick.read{opacity:1;color:#5285fa}
@@ -1918,6 +1925,15 @@ async function openExt(url){
   try { if (window.AndroidApp && window.AndroidApp.open) { window.AndroidApp.open(url); return; } } catch(e){}
   window.open(url, "_blank");
 }
+function dayLabel(d){
+  var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  var diff = Math.round((t0 - dd) / 86400000);
+  if (diff === 0) return "اليوم";
+  if (diff === 1) return "أمس";
+  try { return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }); }
+  catch(e){ return d.toLocaleDateString(); }
+}
 function bubbleFor(m, byId){
   const mine = m.sender_id === me.id;
   const b = el("div", "bubble" + (mine ? " mine" : ""));
@@ -2359,7 +2375,32 @@ async function renderThread(){
   if (!visible.length) mbox.innerHTML = `<div class="empty">مفيش رسايل لسه. ابدأ السلام 🖐</div>`;
   const byId = {}; msgs.forEach(m => { byId[m.id] = m; }); window.MSG_MAP = byId;
   try { await loadGroupReads(msgs); } catch(e){}
-  visible.forEach(m => mbox.appendChild(bubbleFor(m, byId)));
+  (function paintMessages(){
+    var prev = null;
+    visible.forEach(function(m){
+      var d = new Date(m.created_at);
+      var pd = prev ? new Date(prev.created_at) : null;
+      if (!pd || pd.toDateString() !== d.toDateString()) {
+        var sep = document.createElement("div");
+        sep.className = "daysep";
+        sep.innerHTML = "<span>" + dayLabel(d) + "</span>";
+        mbox.appendChild(sep);
+        prev = null;
+      }
+      mbox.appendChild(bubbleFor(m, byId));
+      prev = m;
+    });
+    var nodes = Array.prototype.slice.call(mbox.children);
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n.classList || !n.classList.contains("bubble")) continue;
+      var p = nodes[i-1], q = nodes[i+1];
+      var samePrev = p && p.classList && p.classList.contains("bubble") && p.classList.contains("mine") === n.classList.contains("mine");
+      var sameNext = q && q.classList && q.classList.contains("bubble") && q.classList.contains("mine") === n.classList.contains("mine");
+      if (samePrev) n.classList.add("grp-top");
+      if (sameNext) n.classList.add("grp-bot");
+    }
+  })();
   queueFor(currentConv.id).forEach(q => mbox.appendChild(bubbleFor(Object.assign({}, q, { _queued: true }), byId)));
   renderReplyBar();
   applyWallpaper();
@@ -5567,8 +5608,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z62";
-  } catch(e){ return "20261206z62"; }
+    return (m && m.getAttribute("content")) || "20261206z63";
+  } catch(e){ return "20261206z63"; }
 })();
 async function checkBuild(){
   var to = 0;
