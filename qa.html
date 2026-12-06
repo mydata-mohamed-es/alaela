@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a4a">
-<meta name="app-build" content="20261206z71">
+<meta name="app-build" content="20261206z72">
 <title>Sahret El3eila</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -235,12 +235,12 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 #bgEdit .bgedit-prev img{width:100%;height:100%;object-fit:cover;display:block}
 #bgEdit .bgedit-dim{position:absolute;inset:0;background:#000;opacity:.35;pointer-events:none}
 #bgEdit input[type=range]{width:100%;margin-top:10px;accent-color:var(--blue)}
-#rowMenu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
-#rowMenu .sheet{width:100%;background:rgba(20,23,30,.98);border-radius:18px 18px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.14)}
-#rowMenu .sheet b{display:block;text-align:center;font-size:14px;opacity:.8;padding:6px 0 10px}
-#rowMenu button{width:100%;background:none;border:0;color:#eef3fb;font-family:inherit;font-size:15px;padding:14px 10px;text-align:start;border-radius:12px}
-#rowMenu button:active{background:rgba(255,255,255,.08)}
-#rowMenu button.danger{color:#ff8b8b}
+#rowMenu,#listMenu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+#rowMenu .sheet,#listMenu .sheet{width:100%;background:rgba(20,23,30,.98);border-radius:18px 18px 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.14)}
+#rowMenu .sheet b,#listMenu .sheet b{display:block;text-align:center;font-size:14px;opacity:.8;padding:6px 0 10px}
+#rowMenu button,#listMenu button{width:100%;background:none;border:0;color:#eef3fb;font-family:inherit;font-size:15px;padding:14px 10px;text-align:start;border-radius:12px}
+#rowMenu button:active,#listMenu button:active{background:rgba(255,255,255,.08)}
+#rowMenu button.danger,#listMenu button.danger{color:#ff8b8b}
 .archrow{display:flex;align-items:center;gap:10px;margin:0 14px 10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);font-size:14px}
 #localVideo{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:92px;height:128px;
   object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.28);z-index:3;background:#111}
@@ -700,6 +700,9 @@ body{
       <button class="iconbtn hidden" id="btnCallVoice" title="مكالمة صوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5h3l1.4 4-2 1.4a12.5 12.5 0 0 0 6.1 6.1l1.4-2 4 1.4v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg></button>
       <button class="iconbtn hidden" id="btnCallVideo" title="مكالمة فيديو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/></svg></button>
       <button class="iconbtn hidden" id="btnChatSearch" title="بحث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.5 15.5 20.5 20.5"/></svg></button>
+      <button class="iconbtn hidden" id="btnListSearch" title="بحث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.5 15.5 20.5 20.5"/></svg></button>
+      <button class="iconbtn hidden" id="btnListCam" title="كاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 11.2 21 8.2v7.6l-5.5-3z"/></svg></button>
+      <button class="iconbtn hidden" id="btnListMenu" title="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
       <button class="iconbtn" id="btnRefresh" title="تحديث">↻</button>
     </header>
     <div id="views">
@@ -1273,6 +1276,15 @@ $("#filePick").onchange = async (e) => {
   if (fileTarget === "chatvideo") { await sendVideoFile(f); return; }
   if (fileTarget === "chatfile") { await sendDocFile(f); return; }
   const blob = await compress(f);
+  if (fileTarget === "storycam") {
+    const url = await uploadImage(blob);
+    if (!url) return;
+    const st = await sb.from("stories").insert({ user_id: me.id, kind: "image", body: null, image_url: url });
+    if (st.error) { toast("مش عارف أنشر الحالة"); return; }
+    toast("الحالة اتنشرت");
+    await loadStories();
+    return;
+  }
   if (fileTarget === "post") {
     pendingPost = blob;
     const url = URL.createObjectURL(blob);
@@ -1637,12 +1649,6 @@ function openFriendSheet(){
 var CHATQ = "";
 function renderChats(){
   const box = $("#chatsView"); box.innerHTML = "";
-  const head = el("div", "row", `<button class="btn small" id="btnNewGroup">إضافة جروب</button><button class="btn ghost small" id="btnCallLog">المكالمات</button><button class="btn ghost small" id="btnStars">⭐</button><button class="roundico" id="btnFindFriend" title="ابحث عن صديق" aria-label="ابحث عن صديق">🔎</button>`);
-  head.style.margin = "0 14px 12px";
-  box.appendChild(head);
-  $("#btnNewGroup").onclick = createGroupScreen;
-  $("#btnCallLog").onclick = openCallLog;
-  var bst = $("#btnStars"); if (bst) bst.onclick = openStars;
   try { renderMissedBadge(); } catch(e){}
 
   var stRow = el("div", "");
@@ -1650,8 +1656,10 @@ function renderChats(){
   box.appendChild(stRow);
   try { renderStoriesRow(); } catch(e){}
   var sWrap = el("div", "glass card");
+  sWrap.id = "chatSearchWrap";
   sWrap.style.margin = "0 14px 12px";
   sWrap.innerHTML = '<input id="chatSearch" placeholder="ابحث في الشاتات" value="' + esc(CHATQ) + '" style="width:100%;background:transparent;border:0;outline:none;color:#eef3fb;font-family:inherit;font-size:15px;padding:12px 6px">';
+  if (!window.__searchOpen && !CHATQ) sWrap.classList.add("hidden");
   box.appendChild(sWrap);
   var si = sWrap.querySelector("#chatSearch");
   si.oninput = function(){
@@ -1661,7 +1669,7 @@ function renderChats(){
     var ni = document.getElementById("chatSearch");
     if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch(e){} }
   };
-  $("#btnFindFriend").onclick = openFriendSheet;
+  var findBtn = $("#btnFindFriend"); if (findBtn) findBtn.onclick = openFriendSheet;
 
   const archivedList = convs.filter(c => (PREFS[c.id] || {}).archived && !(PREFS[c.id] || {}).hidden);
   if (archivedOnly && !archivedList.length) archivedOnly = false;
@@ -3832,8 +3840,8 @@ function openStoryViewer(uid){
       + '<b style="font-size:14px">' + esc(uid === me.id ? "حالتي" : (p.nickname || "")) + '</b>'
       + '<span class="small" style="opacity:.6">' + timeAgo(s.created_at) + '</span></div>'
       + '<button class="btn ghost small" id="stvClose">✕</button></div>'
-      + '<div id="stvBody" style="flex:1;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:22px;background:' + (s.bg || ST_BG[0]) + '">'
-      + '<div style="font-size:23px;text-align:center;line-height:1.65;white-space:pre-wrap">' + esc(s.body || "") + '</div></div>'
+      + '<div id="stvBody" style="flex:1;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden;background:' + (s.bg || ST_BG[0]) + '">'
+      + (s.image_url ? '<img src="' + esc(s.image_url) + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:12px">' : '<div style="font-size:23px;text-align:center;line-height:1.65;white-space:pre-wrap">' + esc(s.body || "") + '</div>') + '</div>'
       + '<div class="row" style="gap:10px;justify-content:space-between;padding:12px 6px 0">'
       + '<button class="btn ghost small" id="stvPrev">السابق</button>'
       + (uid === me.id ? '<button class="btn ghost small" id="stvDel" style="color:#ff8b8b">حذف</button>' : '<span></span>')
@@ -4782,6 +4790,7 @@ function showView(v){
   var canCall = v === "thread" && currentConv && currentConv.kind !== "group";
   ["#btnCallVoice","#btnCallVideo"].forEach(function(id){ var b = $(id); if (b) b.classList.toggle("hidden", !canCall); });
   var csb = $("#btnChatSearch"); if (csb) csb.classList.toggle("hidden", !currentConv);
+  ["#btnListSearch","#btnListCam","#btnListMenu"].forEach(function(id){ var b = $(id); if (b) b.classList.toggle("hidden", v !== "chats"); });
   if (v === "feed") refreshFeed();
   if (v === "chats") refreshConvs();
   if (v === "groups") renderGroups();
@@ -4791,6 +4800,49 @@ document.querySelectorAll("#bottomnav button").forEach(b => b.onclick = () => {
   showView(b.dataset.view);
 });
 $("#btnRefresh").onclick = async () => { await loadAll(); toast("اتحدث"); };
+
+/* ---------- chat list top bar: search, camera, menu ---------- */
+function openStatusCamera(){
+  fileTarget = "storycam";
+  var inp = $("#filePick");
+  if (!inp) return;
+  inp.accept = "image/*";
+  try { inp.setAttribute("capture", "environment"); } catch(e){}
+  inp.click();
+}
+function openListMenu(){
+  var old = document.getElementById("listMenu"); if (old) old.remove();
+  var ov = el("div", ""); ov.id = "listMenu";
+  var sheet = el("div", "sheet");
+  sheet.innerHTML = '<b>القائمة</b>'
+    + '<button data-m="group">إضافة جروب</button>'
+    + '<button data-m="calls">المكالمات</button>'
+    + '<button data-m="stars">المفضلة ⭐</button>'
+    + '<button data-m="friend">ابحث عن صديق</button>'
+    + '<button data-m="cancel">إلغاء</button>';
+  ov.appendChild(sheet);
+  document.body.appendChild(ov);
+  ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+  sheet.querySelectorAll("[data-m]").forEach(function(b){
+    b.onclick = function(){
+      var a = b.dataset.m;
+      ov.remove();
+      if (a === "group") return createGroupScreen();
+      if (a === "calls") return openCallLog();
+      if (a === "stars") return openStars();
+      if (a === "friend") return openFriendSheet();
+    };
+  });
+}
+function toggleListSearch(on){
+  window.__searchOpen = (on === undefined) ? !window.__searchOpen : !!on;
+  if (!window.__searchOpen) CHATQ = "";
+  renderChats();
+  if (window.__searchOpen) { var si = document.getElementById("chatSearch"); if (si) si.focus(); }
+}
+$("#btnListSearch").onclick = function(){ toggleListSearch(); };
+$("#btnListCam").onclick = openStatusCamera;
+$("#btnListMenu").onclick = openListMenu;
 $("#btnBack").onclick = () => { if (REC.mr) stopRec(true); currentConv = null; showView(window.__fromView || "chats"); $("#bottomnav").classList.remove("hidden"); return true; };
 
 /* ---------- realtime ---------- */
@@ -5786,8 +5838,8 @@ document.addEventListener("touchend", function(){
 var APP_BUILD = (function(){
   try {
     var m = document.querySelector('meta[name="app-build"]');
-    return (m && m.getAttribute("content")) || "20261206z71";
-  } catch(e){ return "20261206z71"; }
+    return (m && m.getAttribute("content")) || "20261206z72";
+  } catch(e){ return "20261206z72"; }
 })();
 async function checkBuild(){
   var to = 0;
