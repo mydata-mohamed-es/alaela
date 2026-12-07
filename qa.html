@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.18">
+<meta name="app-build" content="4.1.19">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -476,8 +476,8 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
          meta.appendChild(el('span','call-lbl',missed?'مكالمة فايتة':(out?'مكالمة رايحة':'مكالمة جاية')));
          var tt=el('span','call-t',rel(c.created_at)); tt.setAttribute('dir','ltr'); meta.appendChild(tt);
          if(answered&&c.answered_at&&c.ended_at){
-           meta.appendChild(el('span','call-dot','·'));
-           var dd=el('span','call-t',dur((new Date(c.ended_at)-new Date(c.answered_at))/1000)); dd.setAttribute('dir','ltr'); meta.appendChild(dd);
+           var dd=el('span','call-dur','مدة ' + dur((new Date(c.ended_at)-new Date(c.answered_at))/1000));
+           meta.appendChild(dd);
          }
          mid.appendChild(meta);
          row.appendChild(av); row.appendChild(mid);
