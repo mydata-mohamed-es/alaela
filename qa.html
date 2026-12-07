@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.47">
+<meta name="app-build" content="4.1.48">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1267,7 +1267,8 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       "#stView .top{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff}",
       "#stView .top .nm{font-weight:600;font-size:15px;flex:1}",
       "#stView .x{background:none;border:0;color:#fff;font-size:22px;padding:0 6px}",
-      "#stBody{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}",
+      "#stBody{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}",
+      "#stBody .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 16px;color:#fff;font-size:15px;line-height:1.6;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.72))}",
       "#stBody .txt{color:#fff;font-size:22px;line-height:1.8;padding:26px;text-align:center;width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box}",
       "#stBody img{max-width:100%;max-height:100%;object-fit:contain}",
       "#stView .foot{padding:12px 14px;color:rgba(255,255,255,.75);font-size:13px;text-align:center}",
@@ -1288,6 +1289,32 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   }
 
   function esc(s) { return String(s == null ? "" : s); }
+
+  function imgSrc(u) {
+    return new Promise(function (res) {
+      var v = String(u || "");
+      if (v.indexOf("cm:") !== 0) { res(v); return; }
+      try {
+        sb().storage.from("chatmedia").createSignedUrl(v.slice(3), 7200).then(function (r) {
+          res((r && r.data && r.data.signedUrl) || "");
+        }).catch(function () { res(""); });
+      } catch (e) { res(""); }
+    });
+  }
+
+  function putImg(dataUrl) {
+    return new Promise(function (res) {
+      try {
+        fetch(dataUrl).then(function (r) { return r.blob(); }).then(function (blob) {
+          var path = "status/" + me() + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+          sb().storage.from("chatmedia").upload(path, blob, { contentType: "image/jpeg", upsert: false }).then(function (up) {
+            if (up && up.error) { res(dataUrl); return; }
+            res("cm:" + path);
+          }).catch(function () { res(dataUrl); });
+        }).catch(function () { res(dataUrl); });
+      } catch (e) { res(dataUrl); }
+    });
+  }
 
   function avatarHtml(uid, cls) {
     var p = profs[uid] || {};
@@ -1399,7 +1426,20 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     v.appendChild(top);
     var body = document.createElement("div"); body.id = "stBody";
     if (s.image_url) {
-      body.innerHTML = '<img src="' + esc(s.image_url) + '">';
+      var src0 = String(s.image_url);
+      body.innerHTML = '<img src="' + esc(src0.indexOf("cm:") === 0 ? "" : src0) + '">';
+      if (src0.indexOf("cm:") === 0) {
+        imgSrc(src0).then(function (u) {
+          var el = document.querySelector("#stView img");
+          if (u && el) el.src = u;
+        });
+      }
+      if (s.body) {
+        var cap = document.createElement("div");
+        cap.className = "cap";
+        cap.textContent = s.body;
+        body.appendChild(cap);
+      }
     } else {
       body.innerHTML = '<div class="txt" style="background:' + esc(s.bg || "#1f2c34") + '">' + esc(s.body || "") + "</div>";
     }
@@ -1475,8 +1515,10 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
             var sc = Math.min(1, 900 / Math.max(im.width, im.height));
             c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
             c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-            img = c.toDataURL("image/jpeg", 0.72);
-            B.toast("اتاختارت الصورة");
+            putImg(c.toDataURL("image/jpeg", 0.72)).then(function (u) {
+              img = u;
+              B.toast(u.indexOf("cm:") === 0 ? "اتاختارت الصورة" : "اتاختارت الصورة (نسخة محلية)");
+            });
           };
           im.src = fr.result;
         };
@@ -1505,6 +1547,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   [700, 1800, 3500, 6000, 9000].forEach(function (ms) { setTimeout(mount, ms); });
   setInterval(function () { if (document.getElementById("statusStrip")) load(); }, 60000);
   window.__ltStatus = composer;
+  window.__statusReload = load;
 })();
 </script>
 </body>
