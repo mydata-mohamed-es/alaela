@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.31">
+<meta name="app-build" content="4.1.32">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -601,13 +601,14 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     return "";
   }
   function paint(el){
-    if(!el || el.dataset.ltav==="1") return;
-    if(el.querySelector("img")) { el.dataset.ltav="1"; el.classList.remove("lt-av"); return; }
+    if(!el) return;
+    if(el.querySelector("img")) { el.classList.remove("lt-av"); el.removeAttribute("data-ltav"); return; }
     var txt=(el.textContent||"").trim();
-    if(txt==="\uD83D\uDC65" || txt==="\uD83D\uDCAC" || txt==="\uD83D\uDCDE") { el.dataset.ltav="1"; return; }
+    if(txt==="\uD83D\uDC65" || txt==="\uD83D\uDCAC" || txt==="\uD83D\uDCDE") return;
     var nm=nameFor(el);
     var ch=firstLetter(nm);
-    if(!ch){ el.dataset.ltav="1"; return; }
+    if(!ch) return;
+    if(txt===ch && el.dataset.ltav==="1") return;
     el.dataset.ltav="1";
     el.classList.add("lt-av");
     el.textContent=ch;
