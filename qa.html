@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.57">
+<meta name="app-build" content="4.1.58">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1830,6 +1830,33 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       lst.appendChild(row);
     });
   };
+})();
+
+/* one-time hint: the message menu opens on a long press, so say it once */
+(function () {
+  try { if (localStorage.getItem("lt_hint_menu") === "1") return; } catch (e) { return; }
+  var H = {
+    ar: "اضغط مطولاً على أي رسالة عشان تلاقي الرد والتحويل والنجمة",
+    en: "Press and hold any message for reply, forward and star",
+    tr: "Yanıt, iletme ve yıldız için bir mesaja basılı tut"
+  };
+  function tt() { var l = document.documentElement.lang || "ar"; return H[l] || H.ar; }
+  var shown = false;
+  var iv = setInterval(function () {
+    var th = document.getElementById("thread");
+    if (!th || th.classList.contains("hidden") || shown) return;
+    shown = true;
+    clearInterval(iv);
+    var b = document.createElement("div");
+    b.textContent = tt();
+    b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9700;" +
+      "background:#005c4b;color:#fff;font:14px/1.5 system-ui;padding:10px 16px;border-radius:14px;" +
+      "max-width:84%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);direction:rtl";
+    document.body.appendChild(b);
+    setTimeout(function () { b.remove(); }, 4200);
+    try { localStorage.setItem("lt_hint_menu", "1"); } catch (e) {}
+  }, 600);
+  setTimeout(function () { clearInterval(iv); }, 60000);
 })();
 </script>
 </body>
