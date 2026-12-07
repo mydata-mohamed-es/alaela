@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.28">
+<meta name="app-build" content="4.1.29">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -519,7 +519,8 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     if (loading) return;
     loading=true;
     var s=document.createElement("script");
-    s.src="calls.js";
+    var mv=(document.querySelector("meta[name=app-build]")||{}).content||"";
+    s.src="calls.js"+(mv?"?v="+encodeURIComponent(mv):"");
     s.onload=function(){ loaded=true; loading=false; var q=queue; queue=[]; q.forEach(function(f){ try{f();}catch(e){} }); };
     s.onerror=function(){ loading=false; queue=[]; var B=window.__lt; if(B) B.toast("\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0648\u0635\u0644 \u0628\u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629"); };
     document.head.appendChild(s);
