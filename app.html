@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.49">
+<meta name="app-build" content="4.1.51">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -716,7 +716,6 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     p.theme.__s = prefs();
     var r = {}; r.theme = p.theme;
     dbWrite(r);
-    p.theme = t;
     if (B.setProf) B.setProf(p);
     applyAll();
   }
@@ -1320,8 +1319,17 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   function avatarHtml(uid, cls) {
     var p = profs[uid] || {};
     if (p.avatar_url) return '<div class="' + cls + '"><img src="' + esc(p.avatar_url) + '"></div>';
-    var ch = (p.nickname || "?").trim().charAt(0) || "?";
+    var nm = String(p.nickname || "").trim();
+    var ch = nm ? nm.charAt(0) : (String(uid || "").replace(/-/g, "").charAt(0) || "?");
     return '<div class="' + cls + '">' + esc(ch) + "</div>";
+  }
+
+  function syncStrip() {
+    var strip = document.getElementById("statusStrip");
+    if (!strip) return;
+    var mePane = document.getElementById("mePane");
+    var onMe = !!(mePane && !mePane.classList.contains("hidden"));
+    strip.style.display = onMe ? "none" : "flex";
   }
 
   async function load() {
@@ -1372,6 +1380,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     }
     strip.innerHTML = "";
     var seen = window.__stSeen || {};
+    syncStrip();
 
     var mine = mineRows();
     var m = document.createElement("div");
@@ -1543,6 +1552,14 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
 
   function mount() {
     css();
+    ["tabChats", "tabGroups", "tabMe", "tabCalls"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b && !b.getAttribute("data-stsync")) {
+        b.setAttribute("data-stsync", "1");
+        b.addEventListener("click", function () { setTimeout(syncStrip, 40); });
+      }
+    });
+    syncStrip();
     if (!document.getElementById("statusStrip")) load();
   }
   [700, 1800, 3500, 6000, 9000].forEach(function (ms) { setTimeout(mount, ms); });
