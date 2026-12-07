@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.51">
+<meta name="app-build" content="4.1.52">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1566,6 +1566,98 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   setInterval(function () { if (document.getElementById("statusStrip")) load(); }, 60000);
   window.__ltStatus = composer;
   window.__statusReload = load;
+})();
+</script>
+<script>
+/* Native shell glue: one header, no browser affordances, back handling, system bars,
+   and the script greeting drawn letter by letter. */
+(function () {
+  var root = document.documentElement;
+
+  function css() {
+    if (document.getElementById("lt-shell-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-shell-css";
+    st.textContent = [
+      "html,body{overscroll-behavior:none}",
+      "body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}",
+      "input,textarea,[contenteditable=\"true\"]{-webkit-user-select:text;user-select:text}",
+      "::-webkit-scrollbar{width:0;height:0}",
+      "*{-webkit-tap-highlight-color:transparent}",
+      "input:focus,textarea:focus{outline:none}",
+      "#wlWord{font-family:'Dancing Script','Segoe Script',cursive !important;font-weight:600 !important;letter-spacing:.01em !important;font-size:58px !important}",
+      "#wlWord span{display:inline-block;opacity:0;transform:translateY(8px)}",
+      "#wlWord span.on{opacity:1;transform:none;transition:opacity .26s ease, transform .26s ease}"
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  function bars() {
+    try {
+      if (window.Android && window.Android.setTheme) window.Android.setTheme(root.classList.contains("lt-light") ? "light" : "dark");
+    } catch (e) {}
+  }
+
+  function fab() {
+    var f = document.getElementById("btnNewChat");
+    if (!f) return;
+    var me = document.getElementById("mePane");
+    var onMe = !!(me && !me.classList.contains("hidden"));
+    f.style.display = onMe ? "none" : "";
+  }
+
+  function back() {
+    var v = document.getElementById("stView");
+    if (v && v.parentNode) { var x = v.querySelector(".x"); if (x) x.click(); else v.parentNode.removeChild(v); return true; }
+    var n = document.getElementById("stNew");
+    if (n && n.parentNode) { n.parentNode.removeChild(n); return true; }
+    var p = document.getElementById("setPane");
+    if (p && !p.classList.contains("hidden")) { var bk = p.querySelector(".bk"); if (bk) bk.click(); else p.classList.add("hidden"); return true; }
+    var th = document.getElementById("thread");
+    if (th && !th.classList.contains("hidden")) {
+      var b2 = document.getElementById("thBack");
+      if (b2) { b2.click(); return true; }
+    }
+    var me = document.getElementById("mePane");
+    if (me && !me.classList.contains("hidden")) {
+      var c = document.getElementById("tabChats");
+      if (c) { c.click(); return true; }
+    }
+    return false;
+  }
+
+  function greet() {
+    var w = document.getElementById("wlWord");
+    if (!w || w.getAttribute("data-anim")) return;
+    var txt = (w.textContent || "").trim();
+    if (!txt) return;
+    if (!/^[\x20-\x7E]+$/.test(txt)) return;
+    w.setAttribute("data-anim", "1");
+    w.textContent = "";
+    var spans = [];
+    for (var i = 0; i < txt.length; i++) {
+      var s = document.createElement("span");
+      s.textContent = txt.charAt(i) === " " ? "\u00a0" : txt.charAt(i);
+      w.appendChild(s);
+      spans.push(s);
+    }
+    spans.forEach(function (s, k) { setTimeout(function () { s.className = "on"; }, 60 * k); });
+  }
+
+  function mount() { css(); bars(); fab(); greet(); }
+
+  ["tabChats", "tabGroups", "tabMe", "tabCalls"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", function () { setTimeout(fab, 40); });
+  });
+  try {
+    new MutationObserver(function () { bars(); fab(); }).observe(root, { attributes: true, attributeFilter: ["class"] });
+    var me = document.getElementById("mePane");
+    if (me) new MutationObserver(fab).observe(me, { attributes: true, attributeFilter: ["class"] });
+  } catch (e) {}
+  window.__ltBack = back;
+  [400, 1200, 2600, 5000].forEach(function (ms) { setTimeout(mount, ms); });
+  setInterval(mount, 4000);
 })();
 </script>
 </body>
