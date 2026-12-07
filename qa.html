@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.20">
+<meta name="app-build" content="4.1.21">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -419,7 +419,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
  function el(t,c,x){var d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d;}
  function get(path){var t=tok();if(!t)return Promise.reject(new Error('no-session'));return fetch(SB+path,{headers:hdr(t)}).then(function(r){if(!r.ok)throw new Error('http-'+r.status);return r.json();});}
  function rpc(fn,body){var t=tok();if(!t)return Promise.reject(new Error('no-session'));return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign(hdr(t),{'Content-Type':'application/json'}),body:JSON.stringify(body||{})}).then(function(r){if(!r.ok)throw new Error('http-'+r.status);return r.json();});}
- function dur(sec){var s=Math.max(0,Math.round(sec||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+ function dur(sec){var s=Math.max(0,Math.round(sec||0));var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;if(h>0)return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');return m+':'+String(x).padStart(2,'0');}
  function rel(iso){try{var d=(Date.now()-new Date(iso).getTime())/1000;if(d<60)return 'دلوقتي';if(d<3600)return Math.floor(d/60)+' د';if(d<86400)return Math.floor(d/3600)+' س';if(d<604800)return Math.floor(d/86400)+' ي';return new Date(iso).toLocaleDateString('ar-EG');}catch(e){return '';}}
 
  var tabs=document.querySelector('.h-tabs');
