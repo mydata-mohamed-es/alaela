@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.46">
+<meta name="app-build" content="4.1.47">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1226,6 +1226,285 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   setTimeout(mount, 2500);
   window.__ltSettings = function () { open(settingsScreen()); };
   applyAll();
+})();
+</script>
+<script>
+/* Status (WhatsApp-style updates): a strip above the chat list, posting text or a
+   photo, a 24h expiry, a full-screen viewer, and a viewers list for my own post. */
+(function () {
+  if (window.__status) return;
+  window.__status = 1;
+  var B = window.__lt;
+  if (!B) return;
+  var sb = function () { return B.sb(); };
+  var me = function () { return B.me(); };
+  var rows = [], profs = {}, idx = 0, viewing = null;
+
+  function css() {
+    if (document.getElementById("lt-status-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-status-css";
+    st.textContent = [
+      "#statusStrip{display:flex;gap:12px;overflow-x:auto;padding:10px 12px 6px;direction:rtl;scrollbar-width:none}",
+      "#statusStrip::-webkit-scrollbar{display:none}",
+      ".st-item{flex:0 0 auto;width:68px;text-align:center;cursor:pointer}",
+      ".st-ring{width:60px;height:60px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;",
+      "  background:conic-gradient(#00a884 0 100%);padding:3px}",
+      ".st-ring.seen{background:rgba(255,255,255,.22)}",
+      ".st-ring.mine{background:rgba(255,255,255,.22)}",
+      ".st-av{width:100%;height:100%;border-radius:50%;background:#3b6ea5;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:22px;overflow:hidden;border:2px solid #0b141a}",
+      ".st-av img{width:100%;height:100%;object-fit:cover}",
+      ".st-nm{font-size:11px;color:#9fb0c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "html.lt-light .st-nm{color:#5b6b7b}",
+      "html.lt-light .st-av{border-color:#eef1f5}",
+      ".st-add{position:absolute;left:0;bottom:0;width:20px;height:20px;border-radius:50%;background:#00a884;color:#04221b;",
+      "  font-weight:700;font-size:14px;line-height:20px;text-align:center;border:2px solid #0b141a}",
+      "html.lt-light .st-add{border-color:#eef1f5}",
+      "#stView{position:fixed;inset:0;z-index:9600;background:#000;display:flex;flex-direction:column;direction:rtl}",
+      "#stView .bar{display:flex;gap:4px;padding:8px 10px 0}",
+      "#stView .seg{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}",
+      "#stView .seg.on{background:#fff}",
+      "#stView .top{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff}",
+      "#stView .top .nm{font-weight:600;font-size:15px;flex:1}",
+      "#stView .x{background:none;border:0;color:#fff;font-size:22px;padding:0 6px}",
+      "#stBody{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}",
+      "#stBody .txt{color:#fff;font-size:22px;line-height:1.8;padding:26px;text-align:center;width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box}",
+      "#stBody img{max-width:100%;max-height:100%;object-fit:contain}",
+      "#stView .foot{padding:12px 14px;color:rgba(255,255,255,.75);font-size:13px;text-align:center}",
+      "#stNew{position:fixed;inset:0;z-index:9601;background:#0b141a;color:#e9edf1;display:flex;flex-direction:column;direction:rtl}",
+      "html.lt-light #stNew{background:#eef1f5;color:#111b21}",
+      "#stNew .hd{display:flex;align-items:center;gap:10px;padding:14px 12px;font-size:17px;font-weight:600}",
+      "#stNew .hd button{background:none;border:0;color:inherit;font-size:22px}",
+      "#stNew .bd{flex:1;padding:14px}",
+      "#stNew textarea{width:100%;height:130px;box-sizing:border-box;border-radius:16px;border:1px solid rgba(255,255,255,.15);",
+      "  background:rgba(255,255,255,.07);color:inherit;font-family:inherit;font-size:17px;padding:14px;resize:none}",
+      "#stNew .sw{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}",
+      "#stNew .sw button{width:40px;height:40px;border-radius:50%;border:2px solid transparent}",
+      "#stNew .sw button.on{border-color:#00a884}",
+      "#stNew .pub{width:100%;padding:14px;border-radius:14px;border:0;background:#00a884;color:#04221b;font-weight:700;font-size:16px;font-family:inherit}",
+      "#stNew .pick{width:100%;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:15px;margin-bottom:10px}"
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  function esc(s) { return String(s == null ? "" : s); }
+
+  function avatarHtml(uid, cls) {
+    var p = profs[uid] || {};
+    if (p.avatar_url) return '<div class="' + cls + '"><img src="' + esc(p.avatar_url) + '"></div>';
+    var ch = (p.nickname || "?").trim().charAt(0) || "?";
+    return '<div class="' + cls + '">' + esc(ch) + "</div>";
+  }
+
+  async function load() {
+    try {
+      var now = new Date().toISOString();
+      var r = await sb().from("stories").select("*").gt("expires_at", now).order("created_at", { ascending: true });
+      if (r && r.error) return;
+      rows = (r && r.data) || [];
+      var ids = [];
+      rows.forEach(function (s) { if (ids.indexOf(s.user_id) < 0) ids.push(s.user_id); });
+      if (ids.length) {
+        var p = await sb().from("profiles").select("id,nickname,avatar_url").in("id", ids);
+        (p && p.data || []).forEach(function (x) { profs[x.id] = x; });
+      }
+      await markSeen();
+      render();
+    } catch (e) {}
+  }
+
+  async function markSeen() {
+    try {
+      var r = await sb().from("story_views").select("story_id").eq("user_id", me());
+      var seen = {};
+      (r && r.data || []).forEach(function (v) { seen[v.story_id] = 1; });
+      window.__stSeen = seen;
+    } catch (e) { window.__stSeen = {}; }
+  }
+
+  function mineRows() { return rows.filter(function (s) { return s.user_id === me(); }); }
+  function otherRows() {
+    var order = [], by = {};
+    rows.forEach(function (s) {
+      if (s.user_id === me()) return;
+      if (!by[s.user_id]) { by[s.user_id] = []; order.push(s.user_id); }
+      by[s.user_id].push(s);
+    });
+    return order.map(function (u) { return { uid: u, items: by[u] }; });
+  }
+
+  function render() {
+    var host = document.getElementById("list");
+    if (!host || !host.parentNode) return;
+    var strip = document.getElementById("statusStrip");
+    if (!strip) {
+      strip = document.createElement("div");
+      strip.id = "statusStrip";
+      host.parentNode.insertBefore(strip, host);
+    }
+    strip.innerHTML = "";
+    var seen = window.__stSeen || {};
+
+    var mine = mineRows();
+    var m = document.createElement("div");
+    m.className = "st-item";
+    var ringCls = "st-ring mine";
+    m.innerHTML = '<div class="' + ringCls + '" style="position:relative">' +
+      avatarHtml(me(), "st-av") +
+      (mine.length ? "" : '<div class="st-add">+</div>') + "</div>" +
+      '<div class="st-nm">حالتي</div>';
+    m.onclick = function () {
+      if (mine.length) openViewer(mine, 0, true); else composer();
+    };
+    strip.appendChild(m);
+
+    otherRows().forEach(function (g) {
+      var p = profs[g.uid] || {};
+      var unseen = g.items.some(function (s) { return !seen[s.id]; });
+      var el = document.createElement("div");
+      el.className = "st-item";
+      el.innerHTML = '<div class="st-ring' + (unseen ? "" : " seen") + '">' + avatarHtml(g.uid, "st-av") + "</div>" +
+        '<div class="st-nm">' + esc(p.nickname || "?") + "</div>";
+      el.onclick = function () { openViewer(g.items, 0, false); };
+      strip.appendChild(el);
+    });
+  }
+
+  async function recordView(sid) {
+    if (!sid) return;
+    try { await sb().from("story_views").insert({ story_id: sid, user_id: me() }); } catch (e) {}
+  }
+
+  function openViewer(items, i, own) {
+    viewing = { items: items, i: i, own: own };
+    var v = document.getElementById("stView");
+    if (!v) {
+      v = document.createElement("div");
+      v.id = "stView";
+      document.body.appendChild(v);
+    }
+    v.innerHTML = "";
+    var s = items[i];
+    var segs = document.createElement("div"); segs.className = "bar";
+    items.forEach(function (_, k) {
+      var d = document.createElement("div"); d.className = "seg" + (k <= i ? " on" : ""); segs.appendChild(d);
+    });
+    v.appendChild(segs);
+    var p = profs[s.user_id] || {};
+    var top = document.createElement("div"); top.className = "top";
+    top.innerHTML = '<div class="nm">' + esc(own ? "حالتي" : (p.nickname || "")) + "</div>" +
+      '<div style="font-size:12px;opacity:.8">' + new Date(s.created_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + "</div>";
+    var x = document.createElement("button"); x.className = "x"; x.textContent = "✕";
+    x.onclick = closeViewer; top.appendChild(x);
+    v.appendChild(top);
+    var body = document.createElement("div"); body.id = "stBody";
+    if (s.image_url) {
+      body.innerHTML = '<img src="' + esc(s.image_url) + '">';
+    } else {
+      body.innerHTML = '<div class="txt" style="background:' + esc(s.bg || "#1f2c34") + '">' + esc(s.body || "") + "</div>";
+    }
+    v.appendChild(body);
+    var foot = document.createElement("div"); foot.className = "foot";
+    foot.textContent = own ? "" : "دوس على الشاشة للتالي";
+    v.appendChild(foot);
+    body.onclick = function () { next(); };
+    if (!own) recordView(s.id);
+    if (own) viewers(s);
+  }
+
+  async function viewers(s) {
+    var foot = document.querySelector("#stView .foot");
+    try {
+      var r = await sb().from("story_views").select("user_id").eq("story_id", s.id);
+      var n = (r && r.data || []).length;
+      if (foot) foot.textContent = "شافها " + n;
+    } catch (e) {}
+  }
+
+  function next() {
+    if (!viewing) return;
+    if (viewing.i + 1 < viewing.items.length) { openViewer(viewing.items, viewing.i + 1, viewing.own); }
+    else closeViewer();
+  }
+
+  function closeViewer() {
+    var v = document.getElementById("stView");
+    if (v && v.parentNode) v.parentNode.removeChild(v);
+    viewing = null;
+    load();
+  }
+
+  var BGS = ["#1f2c34", "#0b3d2e", "#4a1f33", "#3a2f22", "#123b3a", "#2b1d3a"];
+
+  function composer() {
+    var bg = BGS[0];
+    var img = "";
+    var w = document.getElementById("stNew");
+    if (w) w.parentNode.removeChild(w);
+    w = document.createElement("div"); w.id = "stNew";
+    w.innerHTML = '<div class="hd"><button class="bk">›</button><div>حالة جديدة</div></div>' +
+      '<div class="bd"><textarea placeholder="اكتب حالتك…"></textarea>' +
+      '<div class="sw"></div>' +
+      '<button class="pick">صورة من الجهاز</button>' +
+      '<button class="pub">نشر</button></div>';
+    document.body.appendChild(w);
+    var sw = w.querySelector(".sw");
+    BGS.forEach(function (c, k) {
+      var b = document.createElement("button");
+      b.style.background = c;
+      if (k === 0) b.className = "on";
+      b.onclick = function () {
+        bg = c; img = "";
+        [].forEach.call(sw.children, function (x) { x.className = ""; });
+        b.className = "on";
+      };
+      sw.appendChild(b);
+    });
+    w.querySelector(".bk").onclick = function () { w.parentNode.removeChild(w); };
+    w.querySelector(".pick").onclick = function () {
+      var inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "image/*"; inp.id = "stPick";
+      inp.style.cssText = "position:fixed;left:-9999px;width:1px;height:1px;opacity:0";
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var im = new Image();
+          im.onload = function () {
+            var c = document.createElement("canvas");
+            var sc = Math.min(1, 900 / Math.max(im.width, im.height));
+            c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+            c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+            img = c.toDataURL("image/jpeg", 0.72);
+            B.toast("اتاختارت الصورة");
+          };
+          im.src = fr.result;
+        };
+        fr.readAsDataURL(f);
+      };
+      document.body.appendChild(inp);
+      inp.click();
+    };
+    w.querySelector(".pub").onclick = async function () {
+      var txt = (w.querySelector("textarea").value || "").trim();
+      if (!txt && !img) { B.toast("اكتب حاجة الأول"); return; }
+      var exp = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      var row = { user_id: me(), kind: img ? "image" : "text", body: txt || null, bg: bg, image_url: img || null, expires_at: exp };
+      var r = await sb().from("stories").insert(row);
+      if (r && r.error) { B.toast("مش قادر أنشر الحالة"); return; }
+      w.parentNode.removeChild(w);
+      B.toast("اتنشرت الحالة");
+      load();
+    };
+  }
+
+  function mount() {
+    css();
+    if (!document.getElementById("statusStrip")) load();
+  }
+  [700, 1800, 3500, 6000, 9000].forEach(function (ms) { setTimeout(mount, ms); });
+  setInterval(function () { if (document.getElementById("statusStrip")) load(); }, 60000);
+  window.__ltStatus = composer;
 })();
 </script>
 </body>
