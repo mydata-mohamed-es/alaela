@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.25">
+<meta name="app-build" content="4.1.26">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -548,15 +548,24 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     var B=window.__lt; if(!B) return;
     var me=B.me(); if(!me) return;
     started=true;
+    var ch=null, joined=false, guard=null;
+    function giveUp(){ if(joined) return; try{ if(ch) B.sb().removeChannel(ch); }catch(e){} }
     try {
-      B.sb().channel("calls-in-"+me)
+      ch=B.sb().channel("calls-in-"+me)
         .on("postgres_changes", {event:"INSERT", schema:"public", table:"calls", filter:"callee=eq."+me},
           function(p){ var c=p.new; if(!c || c.status!=="ringing") return;
-            inject(function(){ if(window.__ltcIncoming) window.__ltcIncoming(c); }); })
-        .subscribe();
-    } catch(e){}
+            inject(function(){ if(window.__ltcIncoming) window.__ltcIncoming(c); }); });
+      ch.subscribe(function(st){ if(st==="SUBSCRIBED"){ joined=true; if(guard){clearTimeout(guard);guard=null;} } });
+      guard=setTimeout(giveUp, 12000);
+    } catch(e){ try{ if(ch) B.sb().removeChannel(ch); }catch(e2){} }
   }
   function arm(){
+    if (document.visibilityState!=="visible"){
+      document.addEventListener("visibilitychange", function onv(){
+        if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange", onv); arm(); }
+      });
+      return;
+    }
     if (window.__booted) { setTimeout(watchIncoming, 1500); return; }
     setTimeout(arm, 500);
   }
