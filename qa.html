@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.34">
+<meta name="app-build" content="4.1.35">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -783,14 +783,11 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       sw.innerHTML = "<i></i>";
       sw.onclick = function () { r.onChange(!r.value); };
       el.appendChild(sw);
-    } else if (r.type === "nav" || r.type === "action") {
-      var ar = document.createElement("div"); ar.className = "ar"; ar.textContent = r.type === "nav" ? "‹" : ""; el.appendChild(ar);
-      el.style.cursor = "pointer";
-      el.onclick = function () { r.onClick && r.onClick(); };
-    } else if (r.value != null) {
-      var v = document.createElement("div"); v.className = "ar"; v.textContent = r.value; el.appendChild(v);
-      el.style.cursor = "pointer";
-      el.onclick = function () { r.onClick && r.onClick(); };
+    } else if (r.value != null || r.onClick) {
+      var v = document.createElement("div"); v.className = "ar";
+      v.textContent = (r.value != null ? r.value : "") + (r.onClick && r.type === "nav" ? " ‹" : "");
+      el.appendChild(v);
+      if (r.onClick) { el.style.cursor = "pointer"; el.onclick = function () { r.onClick(); }; }
     }
     return el;
   }
