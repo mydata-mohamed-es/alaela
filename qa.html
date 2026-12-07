@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.41">
+<meta name="app-build" content="4.1.43">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -699,12 +699,19 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     if (s.appLock == null) s.appLock = "";
     return s;
   }
+  function dbWrite(patch) {
+    try {
+      var q = sb().from("profiles").update(patch).eq("id", me());
+      if (q && q.then) q.then(function (res) { if (res && res.error) B.toast("مش قادر أحفظ"); });
+      return q;
+    } catch (e) { B.toast("مش قادر أحفظ"); }
+  }
   function savePrefs() {
     var p = prof();
     var t = {}; for (var k in (p.theme || {})) t[k] = p.theme[k];
     t.__s = prefs();
     var r = {}; r.theme = t;
-    try { sb().from("profiles").update(r).eq("id", me()); } catch (e) {}
+    dbWrite(r);
     p.theme = t;
     if (B.setProf) B.setProf(p);
     applyAll();
@@ -713,7 +720,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     var p = prof();
     var pr = {}; for (var k in (p.privacy || {})) pr[k] = p.privacy[k];
     for (var j in obj) pr[j] = obj[j];
-    try { sb().from("profiles").update({ privacy: pr }).eq("id", me()); } catch (e) {}
+    dbWrite({ privacy: pr });
     p.privacy = pr;
     if (B.setProf) B.setProf(p);
     if (B.privacy) B.privacy(pr);
@@ -1139,7 +1146,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   function updateProfile(patch) {
     var p = prof();
     for (var k in patch) p[k] = patch[k];
-    try { sb().from("profiles").update(patch).eq("id", me()); } catch (e) {}
+    dbWrite(patch);
     if (B.setProf) B.setProf(p);
     B.toast("اتحفظ");
     if (B.refresh) B.refresh();
@@ -1171,9 +1178,9 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     filePick("setPhotoPick", function (f) { compress(f, 512, function (d) { updateProfile({ avatar_url: d }); }); });
   }
   function pickWall() {
-    filePick("setWallPick", function (f) { compress(f, 1400, function (d) { prefs().wall = d; savePrefs(); render(); B.toast("اتحفظت الخلفية"); }); });
+    filePick("setWallPick", function (f) { compress(f, 900, function (d) { prefs().wall = d; savePrefs(); render(); B.toast("اتحفظت الخلفية"); }, 0.72); });
   }
-  function compress(file, max, cb) {
+  function compress(file, max, cb, q) {
     try {
       var fr = new FileReader();
       fr.onload = function () {
@@ -1183,7 +1190,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           var sc = Math.min(1, max / Math.max(w, h));
           c.width = Math.round(w * sc); c.height = Math.round(h * sc);
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          cb(c.toDataURL("image/jpeg", 0.82));
+          cb(c.toDataURL("image/jpeg", q || 0.82));
         };
         img.onerror = function () { cb(fr.result); };
         img.src = fr.result;
