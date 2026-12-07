@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.17">
+<meta name="app-build" content="4.1.18">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -427,7 +427,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
  if(!tabs||!main)return;
  var PH="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.6 10.8c1.4 2.8 3.8 5.2 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .8-.2 1l-2.2 2.2z'/></svg>";
  var st=document.createElement('style');
- st.textContent="body:not(.anon) #hdr .h-tabs .tab[data-tab='calls']:before{-webkit-mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\");mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\")}";
+ st.textContent=".call-dot{opacity:.55}.call-t{font-variant-numeric:tabular-nums}body:not(.anon) #hdr .h-tabs .tab[data-tab='calls']:before{-webkit-mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\");mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\")}";
  document.head.appendChild(st);
  var btn=el('button','tab','المكالمات'); btn.type='button'; btn.id='tabCallsX'; btn.setAttribute('data-tab','calls');
  tabs.appendChild(btn);
@@ -474,8 +474,11 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
          var ico=el('span','call-ico'+(missed?' miss':''),missed?'↙':(out?'↗':'↙'));
          meta.appendChild(ico);
          meta.appendChild(el('span','call-lbl',missed?'مكالمة فايتة':(out?'مكالمة رايحة':'مكالمة جاية')));
-         meta.appendChild(el('span','call-t',rel(c.created_at)));
-         if(answered&&c.answered_at&&c.ended_at){meta.appendChild(el('span','call-t',dur((new Date(c.ended_at)-new Date(c.answered_at))/1000)));}
+         var tt=el('span','call-t',rel(c.created_at)); tt.setAttribute('dir','ltr'); meta.appendChild(tt);
+         if(answered&&c.answered_at&&c.ended_at){
+           meta.appendChild(el('span','call-dot','·'));
+           var dd=el('span','call-t',dur((new Date(c.ended_at)-new Date(c.answered_at))/1000)); dd.setAttribute('dir','ltr'); meta.appendChild(dd);
+         }
          mid.appendChild(meta);
          row.appendChild(av); row.appendChild(mid);
          row.addEventListener('click',function(){
