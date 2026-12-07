@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.12">
+<meta name="app-build" content="4.1.13">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -364,7 +364,15 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
    card.appendChild(go);
    ov.appendChild(card);document.body.appendChild(ov);
 
-   fetch(SB+'/rest/v1/profiles?select=id,nickname,emoji,avatar_url&order=nickname.asc',{headers:hdr(t)})
+   var me=null; try{var pl=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));me=pl.sub||null;}catch(e){}
+   fetch(SB+'/rest/v1/conversation_members?select=user_id',{headers:hdr(t)})
+   .then(function(r){return r.json();})
+   .then(function(rows){
+     var ids={},list2=[];
+     (Array.isArray(rows)?rows:[]).forEach(function(x){var u=x.user_id;if(u&&u!==me&&!ids[u]){ids[u]=1;list2.push(u);}});
+     if(!list2.length)return [];
+     return fetch(SB+'/rest/v1/profiles?select=id,nickname,emoji,avatar_url&order=nickname.asc&id=in.('+list2.join(',')+')',{headers:hdr(t)}).then(function(r){return r.json();});
+   })
    .then(function(r){return r.json();})
    .then(function(rows){
      list.textContent='';
