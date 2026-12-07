@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.44">
+<meta name="app-build" content="4.1.45">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -689,7 +689,9 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   function sb() { return B.sb(); }
   function me() { return B.me(); }
   function prof() { return (B.prof && B.prof()) || {}; }
+  var __S = null;
   function prefs() {
+    if (__S) return __S;
     var p = prof(), t = p.theme || {};
     if (!t.__s) t.__s = {};
     var s = t.__s;
@@ -697,6 +699,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     if (s.fontScale == null) s.fontScale = 1;
     if (s.wall == null) s.wall = "none";
     if (s.appLock == null) s.appLock = "";
+    __S = s;
     return s;
   }
   function dbWrite(patch) {
