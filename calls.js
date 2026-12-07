@@ -58,6 +58,7 @@
     ov.className = "hidden";
     ov.innerHTML =
       '<video id="callVideo" class="hidden" playsinline autoplay></video>' +
+      '<audio id="callAudio" autoplay></audio>' +
       '<div class="call-body">' +
       '<div id="callAv" class="call-av">📞</div>' +
       '<div id="callName" class="call-name"></div>' +
