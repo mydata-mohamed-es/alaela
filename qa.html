@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.43">
+<meta name="app-build" content="4.1.44">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -708,14 +708,15 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   }
   function savePrefs() {
     var p = prof();
-    var t = {}; for (var k in (p.theme || {})) t[k] = p.theme[k];
-    t.__s = prefs();
-    var r = {}; r.theme = t;
+    if (!p.theme) p.theme = {};
+    p.theme.__s = prefs();
+    var r = {}; r.theme = p.theme;
     dbWrite(r);
     p.theme = t;
     if (B.setProf) B.setProf(p);
     applyAll();
   }
+  function setPref(key, val) { var s = prefs(); s[key] = val; savePrefs(); }
   function savePrivacy(obj) {
     var p = prof();
     var pr = {}; for (var k in (p.privacy || {})) pr[k] = p.privacy[k];
@@ -851,7 +852,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         var p = prof();
         body.appendChild(rowEl({ icon: "👤", label: "الصورة والاسم", sub: p.nickname || "", onClick: function () { push(profileScreen()); } }));
         body.appendChild(rowEl({ icon: "✍️", label: "الاسم", value: p.nickname || "", onClick: function () { editText("الاسم", p.nickname || "", function (v) { updateProfile({ nickname: v }); }); } }));
-        body.appendChild(rowEl({ icon: "ℹ️", label: "النبذة", value: prefs().about || "", onClick: function () { editText("النبذة", prefs().about || "", function (v) { prefs().about = v; savePrefs(); render(); }); } }));
+        body.appendChild(rowEl({ icon: "ℹ️", label: "النبذة", value: prefs().about || "", onClick: function () { editText("النبذة", prefs().about || "", function (v) { setPref("about", v); render(); }); } }));
         body.appendChild(rowEl({ icon: "🆔", label: "اسم الحساب", sub: "المعرّف اللي بتدخل بيه", value: p.nickname || "" }));
         body.appendChild(rowEl({ icon: "🔐", label: "التحقق بخطوتين", sub: prefs().appLock ? "مفعّل" : "مش مفعّل", onClick: function () { push(lockScreen()); } }));
       }
@@ -874,7 +875,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           body.appendChild(rm);
         }
         body.appendChild(rowEl({ icon: "✍️", label: "الاسم", value: p.nickname || "", onClick: function () { editText("الاسم", p.nickname || "", function (v) { updateProfile({ nickname: v }); }); } }));
-        body.appendChild(rowEl({ icon: "ℹ️", label: "النبذة", value: prefs().about || "", onClick: function () { editText("النبذة", prefs().about || "", function (v) { prefs().about = v; savePrefs(); render(); }); } }));
+        body.appendChild(rowEl({ icon: "ℹ️", label: "النبذة", value: prefs().about || "", onClick: function () { editText("النبذة", prefs().about || "", function (v) { setPref("about", v); render(); }); } }));
         body.appendChild(rowEl({ icon: "🆔", label: "اسم الحساب", sub: "المعرّف اللي بتدخل بيه", value: p.nickname || "" }));
         body.appendChild(rowEl({ icon: "⚙️", label: "الحساب", onClick: function () { push(accountScreen()); } }));
         body.appendChild(rowEl({ icon: "🔒", label: "الخصوصية", onClick: function () { push(privacyScreen()); } }));
@@ -898,18 +899,18 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         var sec = document.createElement("div"); sec.className = "set-sec"; sec.textContent = "السمة"; body.appendChild(sec);
         ["dark", "light", "system"].forEach(function (m) {
           var nm = m === "dark" ? "غامق" : m === "light" ? "فاتح" : "حسب النظام";
-          body.appendChild(rowEl({ label: nm, value: s.theme === m ? "✓" : "", onClick: function () { s.theme = m; savePrefs(); render(); } }));
+          body.appendChild(rowEl({ label: nm, value: s.theme === m ? "✓" : "", onClick: function () { setPref("theme", m); render(); } }));
         });
         var sec2 = document.createElement("div"); sec2.className = "set-sec"; sec2.textContent = "حجم الخط"; body.appendChild(sec2);
         [["صغير", 0.9], ["عادي", 1], ["كبير", 1.15]].forEach(function (f) {
-          body.appendChild(rowEl({ label: f[0], value: s.fontScale === f[1] ? "✓" : "", onClick: function () { s.fontScale = f[1]; savePrefs(); render(); } }));
+          body.appendChild(rowEl({ label: f[0], value: s.fontScale === f[1] ? "✓" : "", onClick: function () { setPref("fontScale", f[1]); render(); } }));
         });
         var sec3 = document.createElement("div"); sec3.className = "set-sec"; sec3.textContent = "خلفية الدردشة"; body.appendChild(sec3);
         var grid = document.createElement("div"); grid.className = "wall-grid";
         WALLS.forEach(function (w) {
           var b = document.createElement("button"); b.type = "button"; b.className = "wall-pick" + (s.wall === w[0] ? " on" : "");
           b.style.background = w[2]; b.title = w[1];
-          b.onclick = function () { s.wall = w[0]; savePrefs(); render(); };
+          b.onclick = function () { setPref("wall", w[0]); render(); };
           grid.appendChild(b);
         });
         body.appendChild(grid);
@@ -975,7 +976,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           var off = document.createElement("button"); off.className = "set-btn"; off.textContent = "إيقاف التحقق";
           off.onclick = function () {
             askPin("اكتب الرقم السري الحالي", function (pin) {
-              if (fnv(pin) === s.appLock) { s.appLock = ""; savePrefs(); B.toast("اتوقف التحقق"); render(); }
+              if (fnv(pin) === s.appLock) { setPref("appLock", ""); B.toast("اتوقف التحقق"); render(); }
               else B.toast("الرقم غلط");
             });
           };
@@ -986,7 +987,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           set.onclick = function () {
             askPin("اكتب رقم سري من 4 أرقام", function (pin) {
               if (pin.length < 4) { B.toast("4 أرقام على الأقل"); return; }
-              s.appLock = fnv(pin); savePrefs(); B.toast("اتفعّل التحقق"); render();
+              setPref("appLock", fnv(pin)); B.toast("اتفعّل التحقق"); render();
             });
           };
           body.appendChild(set);
@@ -1178,7 +1179,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     filePick("setPhotoPick", function (f) { compress(f, 512, function (d) { updateProfile({ avatar_url: d }); }); });
   }
   function pickWall() {
-    filePick("setWallPick", function (f) { compress(f, 900, function (d) { prefs().wall = d; savePrefs(); render(); B.toast("اتحفظت الخلفية"); }, 0.72); });
+    filePick("setWallPick", function (f) { compress(f, 900, function (d) { setPref("wall", d); render(); B.toast("اتحفظت الخلفية"); }, 0.72); });
   }
   function compress(file, max, cb, q) {
     try {
