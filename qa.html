@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.30">
+<meta name="app-build" content="4.1.31">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -572,6 +572,64 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     setTimeout(arm, 500);
   }
   setTimeout(arm, 800);
+})();</script>
+
+
+<script>(function(){
+  if (window.__ltAv) return;
+  window.__ltAv = 1;
+  var PAL = ["#3b6ea5","#a5503b","#4f7a52","#6b4fa0","#a06a2c","#2c7f86","#8c3f66","#4a5f9e","#7a6a2f","#3f7a6a"];
+  function hash(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return Math.abs(h); }
+  function firstLetter(name){
+    var t=String(name||"").replace(/^[\s\u200f\u200e]+/,"").trim();
+    if(!t) return "";
+    var m=t.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]|[\p{L}\p{N}]/u);
+    if(!m) return t.charAt(0).toUpperCase();
+    var ch=m[0];
+    return /[a-z]/i.test(ch) ? ch.toUpperCase() : ch;
+  }
+  function nameFor(el){
+    var n=el.id==="thAv" ? (document.getElementById("thName")||{}).textContent
+        : el.id==="meEmoji" ? (document.getElementById("meNick")||{}).textContent : null;
+    if(n) return n;
+    var row=el.closest(".row, .me-row, .sheet-b, li, .call-row");
+    if(row){
+      var c=row.querySelector(".nm, .r-name, .name, .call-name, .th-name, .me-nick, .sheet-b");
+      if(c && c!==el) return c.textContent;
+      if(row.id!=="callBtn" && row.textContent) return row.textContent;
+    }
+    return "";
+  }
+  function paint(el){
+    if(!el || el.dataset.ltav==="1") return;
+    if(el.querySelector("img")) { el.dataset.ltav="1"; el.classList.remove("lt-av"); return; }
+    var txt=(el.textContent||"").trim();
+    if(txt==="\uD83D\uDC65" || txt==="\uD83D\uDCAC" || txt==="\uD83D\uDCDE") { el.dataset.ltav="1"; return; }
+    var nm=nameFor(el);
+    var ch=firstLetter(nm);
+    if(!ch){ el.dataset.ltav="1"; return; }
+    el.dataset.ltav="1";
+    el.classList.add("lt-av");
+    el.textContent=ch;
+    el.style.background=PAL[hash(nm)%PAL.length];
+  }
+  function scan(root){
+    var els=(root||document).querySelectorAll(".av, .th-av, .me-av, #callAv");
+    for(var i=0;i<els.length;i++) paint(els[i]);
+  }
+  function reset(){ var els=document.querySelectorAll("[data-ltav='1']"); for(var i=0;i<els.length;i++){ els[i].removeAttribute("data-ltav"); } scan(document); }
+  var st=document.createElement("style");
+  st.id="lt-av-css";
+  st.textContent=".lt-av{color:#fff!important;font-weight:600;letter-spacing:0;line-height:1;display:flex;align-items:center;justify-content:center}"+
+    ".lt-av.th-av{font-size:17px}#meEmoji.lt-av{font-size:20px}";
+  document.head.appendChild(st);
+  var t=null;
+  function bump(){ if(t) return; t=setTimeout(function(){ t=null; scan(document); }, 120); }
+  try { new MutationObserver(bump).observe(document.body, {childList:true, subtree:true}); } catch(e) { setInterval(function(){ scan(document); }, 1200); }
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") reset(); });
+  window.__ltAvReset = reset;
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", function(){ scan(document); }); else scan(document);
+  setTimeout(function(){ scan(document); }, 800);
 })();</script>
 
 </body>
