@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.39">
+<meta name="app-build" content="4.1.40">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -190,8 +190,9 @@ input,textarea{font-family:inherit;font-size:15px;color:var(--txt)}
 <style id="lt-glass">
 /* glass frame */
 #hdr{position:sticky;top:0;z-index:30;background:rgba(11,16,24,.55)!important;
-  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
   border-bottom:1px solid rgba(255,255,255,.10)}
+body:not(.anon)::before{content:"";position:fixed;left:0;right:0;top:0;height:44px;z-index:29;pointer-events:none;
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%)}
 body:not(.anon) #hdr .h-tabs{background:rgba(11,16,24,.55)!important;
   -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
   border-top:1px solid rgba(255,255,255,.10)}
@@ -208,6 +209,7 @@ html.lt-light{--bg0:#eef1f5;--bg1:#ffffff;--bg2:#f6f8fb;--glass:rgba(0,0,0,.045)
   --them:#ffffff;--blue:#1f7ae0;--ok:#1fa855;--danger:#d93025}
 html.lt-light body,html.lt-light #app{background:#eef1f5!important;color:#111b21}
 html.lt-light #hdr{background:rgba(255,255,255,.62)!important;border-bottom:1px solid rgba(0,0,0,.08)}
+html.lt-light body:not(.anon)::before{background:rgba(255,255,255,.30)}
 html.lt-light body:not(.anon) #hdr .h-tabs{background:rgba(255,255,255,.66)!important;border-top:1px solid rgba(0,0,0,.08)}
 html.lt-light body:not(.anon) #hdr .h-tabs .tab,html.lt-light body:not(.anon) #hdr .h-tabs .tab.on{color:#5b6b7b}
 html.lt-light body:not(.anon) #hdr .h-tabs .tab.on:before{background-color:#1f7ae0}
@@ -1002,14 +1004,6 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     return {
       title: "الإشعارات", build: function (body) {
         body.appendChild(rowEl({ icon: "🔔", label: "حالة الإشعارات", sub: notifState() }));
-        var b = document.createElement("button"); b.className = "set-btn pri"; b.textContent = "تفعيل الإشعارات";
-        b.onclick = function () {
-          try {
-            if (typeof Notification === "undefined") { B.toast("المتصفح مش بيدعم الإشعارات"); return; }
-            Notification.requestPermission().then(function (r) { B.toast(r === "granted" ? "اتفعّلت" : "مرفوضة"); render(); });
-          } catch (e) { B.toast("مش قادر أفعّلها"); }
-        };
-        body.appendChild(b);
         body.appendChild(rowEl({ icon: "📱", label: "جوه التطبيق", sub: "الإشعارات بتوصل من تطبيق الأندرويد" }));
       }
     };
@@ -1072,8 +1066,9 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         body.appendChild(rowEl({
           icon: "📞", label: "سجل المكالمات", sub: "افتح تبويب المكالمات", onClick: function () {
             stack = []; pane().classList.add("hidden");
-            var tab = [].slice.call(document.querySelectorAll("button,a,div,span")).filter(function (e) { return (e.innerText || "").trim() === "المكالمات"; }).pop();
-            if (tab) tab.click();
+            var tab = document.getElementById("tabCalls") ||
+              [].slice.call(document.querySelectorAll(".h-tabs .tab")).filter(function (e) { return /المكالمات/.test(e.innerText || ""); }).pop();
+            if (tab) tab.click(); else B.toast("مش لاقي تبويب المكالمات");
           }
         }));
         body.appendChild(rowEl({ icon: "🎙", label: "مكالمات صوتية", sub: "بصوت واضح عبر الإنترنت" }));
@@ -1109,6 +1104,9 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     };
   }
   function gate() {
+    if (!B || !B.me) return;
+    var p = (B.prof && B.prof()) || {};
+    if (!p.nickname) return;
     var s = prefs();
     if (!s.appLock) return;
     if (document.getElementById("ltGate")) return;
@@ -1203,6 +1201,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     else paneMe.appendChild(b);
     applyAll();
     gate();
+    [800, 2000, 4000, 7000].forEach(function (ms) { setTimeout(gate, ms); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   var t = setInterval(function () { mount(); if (document.getElementById("setOpen")) clearInterval(t); }, 1500);
