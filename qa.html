@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.38">
+<meta name="app-build" content="4.1.39">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -918,11 +918,218 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     return {
       title: "الإعدادات", build: function (body) {
         body.appendChild(rowEl({ icon: "👤", label: "الحساب", sub: prof().nickname || "", onClick: function () { push(accountScreen()); } }));
-        body.appendChild(rowEl({ icon: "🔒", label: "الخصوصية", onClick: function () { push(privacyScreen()); } }));
+        body.appendChild(rowEl({ icon: "🔒", label: "الخصوصية", sub: "آخر ظهور، علامات القراءة", onClick: function () { push(privacyScreen()); } }));
+        body.appendChild(rowEl({ icon: "🔐", label: "الأمان", sub: "التحقق بخطوتين، الجلسة", onClick: function () { push(securityScreen()); } }));
+        body.appendChild(rowEl({ icon: "🔔", label: "الإشعارات", sub: notifState(), onClick: function () { push(notificationsScreen()); } }));
+        body.appendChild(rowEl({ icon: "💾", label: "التخزين والبيانات", sub: "المساحة، الخلفية", onClick: function () { push(storageScreen()); } }));
+        body.appendChild(rowEl({ icon: "💬", label: "الدردشات", sub: "الخلفية، الخط، النسخة الاحتياطية", onClick: function () { push(chatsScreen()); } }));
+        body.appendChild(rowEl({ icon: "📞", label: "المكالمات", sub: "سجل المكالمات", onClick: function () { push(callsScreen()); } }));
         body.appendChild(rowEl({ icon: "🎨", label: "المظهر", sub: "السمة، حجم الخط، الخلفية", onClick: function () { push(appearanceScreen()); } }));
-        body.appendChild(rowEl({ icon: "ℹ️", label: "حول", onClick: function () { push(aboutScreen()); } }));
+        body.appendChild(rowEl({ icon: "❓", label: "المساعدة", sub: "أسئلة، خصوصية، مشاكل", onClick: function () { push(helpScreen()); } }));
       }
     };
+  }
+
+  // ---- batch 1: security, notifications, storage, chats, calls, help -----
+  function fnv(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+  function askPin(title, done) {
+    var p = pane(), body = p.querySelector("#setBody");
+    p.querySelector(".ttl").textContent = title;
+    body.innerHTML = "";
+    var inp = document.createElement("input");
+    inp.type = "password"; inp.setAttribute("inputmode", "numeric"); inp.maxLength = 8;
+    inp.style.cssText = "width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:inherit;padding:14px;font-size:22px;text-align:center;letter-spacing:8px";
+    body.appendChild(inp);
+    var b = document.createElement("button"); b.className = "set-btn pri"; b.textContent = "تأكيد";
+    b.onclick = function () { done(inp.value.trim()); };
+    body.appendChild(b);
+    var c = document.createElement("button"); c.className = "set-btn"; c.textContent = "إلغاء";
+    c.onclick = function () { render(); };
+    body.appendChild(c);
+    setTimeout(function () { inp.focus(); }, 80);
+  }
+  function lockScreen() {
+    return {
+      title: "التحقق بخطوتين", build: function (body) {
+        var s = prefs();
+        if (s.appLock) {
+          body.appendChild(rowEl({ icon: "✅", label: "التحقق مفعّل", sub: "بيتطلب رقم سري كل مرة تفتح التطبيق" }));
+          var off = document.createElement("button"); off.className = "set-btn"; off.textContent = "إيقاف التحقق";
+          off.onclick = function () {
+            askPin("اكتب الرقم السري الحالي", function (pin) {
+              if (fnv(pin) === s.appLock) { s.appLock = ""; savePrefs(); B.toast("اتوقف التحقق"); render(); }
+              else B.toast("الرقم غلط");
+            });
+          };
+          body.appendChild(off);
+        } else {
+          body.appendChild(rowEl({ icon: "🔐", label: "رقم سري من 4 أرقام", sub: "هيتطلب كل مرة تفتح التطبيق" }));
+          var set = document.createElement("button"); set.className = "set-btn pri"; set.textContent = "حدد رقم سري";
+          set.onclick = function () {
+            askPin("اكتب رقم سري من 4 أرقام", function (pin) {
+              if (pin.length < 4) { B.toast("4 أرقام على الأقل"); return; }
+              s.appLock = fnv(pin); savePrefs(); B.toast("اتفعّل التحقق"); render();
+            });
+          };
+          body.appendChild(set);
+        }
+      }
+    };
+  }
+  function securityScreen() {
+    return {
+      title: "الأمان", build: function (body) {
+        var s = prefs();
+        body.appendChild(rowEl({ icon: "🔐", label: "التحقق بخطوتين", sub: s.appLock ? "مفعّل" : "مش مفعّل", value: s.appLock ? "مفعّل" : "", onClick: function () { push(lockScreen()); } }));
+        body.appendChild(rowEl({ icon: "🖥", label: "الجلسة الحالية", sub: String(navigator.userAgent || "").replace(/\s+/g, " ").slice(0, 58) }));
+        body.appendChild(rowEl({ icon: "🌐", label: "الشبكة", sub: navigator.onLine ? "متصل" : "مش متصل" }));
+        body.appendChild(rowEl({ icon: "🕒", label: "الوقت دلوقتي", sub: new Date().toLocaleString("ar-EG") }));
+      }
+    };
+  }
+  function notifState() {
+    try {
+      if (typeof Notification === "undefined") return "المتصفح مش بيدعم الإشعارات";
+      var p = Notification.permission;
+      return p === "granted" ? "الإشعارات مفعّلة على الجهاز ده" : p === "denied" ? "الإشعارات مرفوضة من إعدادات الجهاز" : "الإشعارات مش مفعّلة لسه";
+    } catch (e) { return "مش معروف"; }
+  }
+  function notificationsScreen() {
+    return {
+      title: "الإشعارات", build: function (body) {
+        body.appendChild(rowEl({ icon: "🔔", label: "حالة الإشعارات", sub: notifState() }));
+        var b = document.createElement("button"); b.className = "set-btn pri"; b.textContent = "تفعيل الإشعارات";
+        b.onclick = function () {
+          try {
+            if (typeof Notification === "undefined") { B.toast("المتصفح مش بيدعم الإشعارات"); return; }
+            Notification.requestPermission().then(function (r) { B.toast(r === "granted" ? "اتفعّلت" : "مرفوضة"); render(); });
+          } catch (e) { B.toast("مش قادر أفعّلها"); }
+        };
+        body.appendChild(b);
+        body.appendChild(rowEl({ icon: "📱", label: "جوه التطبيق", sub: "الإشعارات بتوصل من تطبيق الأندرويد" }));
+      }
+    };
+  }
+  function storageScreen() {
+    return {
+      title: "التخزين والبيانات", build: function (body) {
+        var used = document.createElement("div"); used.className = "set-row";
+        var ic = document.createElement("div"); ic.className = "ic"; ic.textContent = "💾"; used.appendChild(ic);
+        var tx = document.createElement("div"); tx.className = "tx";
+        var lb = document.createElement("div"); lb.className = "lb"; lb.textContent = "المساحة المستخدمة";
+        var sb2 = document.createElement("div"); sb2.className = "sb"; sb2.id = "stUsed"; sb2.textContent = "بيتحسب…";
+        tx.appendChild(lb); tx.appendChild(sb2); used.appendChild(tx); body.appendChild(used);
+        var ls = 0;
+        try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); ls += (k.length + String(localStorage.getItem(k) || "").length); } } catch (e) {}
+        body.appendChild(rowEl({ icon: "🗂", label: "بيانات محفوظة على الجهاز", value: (ls / 1024).toFixed(0) + " ك.ب" }));
+        body.appendChild(rowEl({ icon: "🖼", label: "خلفية الدردشة", sub: prefs().wall && String(prefs().wall).indexOf("data:") === 0 ? "صورة مرفوعة محفوظة" : "خلفية جاهزة" }));
+        var rf = document.createElement("button"); rf.className = "set-btn"; rf.textContent = "تحديث الأرقام";
+        rf.onclick = function () { render(); };
+        body.appendChild(rf);
+        try {
+          if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(function (e) {
+              var el = document.getElementById("stUsed");
+              if (el && e && e.usage != null) el.textContent = (e.usage / 1048576).toFixed(1) + " م.ب من " + Math.round((e.quota || 0) / 1048576) + " م.ب";
+            });
+          } else { var el0 = document.getElementById("stUsed"); if (el0) el0.textContent = "الجهاز مش بيقول المساحة"; }
+        } catch (e) {}
+      }
+    };
+  }
+  function backupNow() {
+    try {
+      B.toast("بيجهز النسخة…");
+      sb().from("messages").select("*").limit(5000).then(function (r) {
+        var data = (r && r.data) || [];
+        var blob = new Blob([JSON.stringify({ at: new Date().toISOString(), me: me(), messages: data }, null, 1)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = "lamtna-backup.json";
+        document.body.appendChild(a); a.click(); a.remove();
+        B.toast("اتعملت النسخة (" + data.length + " رسالة)");
+      }).catch(function () { B.toast("مش قادر أعمل نسخة"); });
+    } catch (e) { B.toast("مش قادر أعمل نسخة"); }
+  }
+  function chatsScreen() {
+    return {
+      title: "الدردشات", build: function (body) {
+        body.appendChild(rowEl({ icon: "🖼", label: "خلفية الدردشة", value: "", onClick: function () { push(appearanceScreen()); } }));
+        body.appendChild(rowEl({ icon: "🔠", label: "حجم الخط", value: "", onClick: function () { push(appearanceScreen()); } }));
+        var b = document.createElement("button"); b.className = "set-btn"; b.textContent = "نسخة احتياطية الآن";
+        b.onclick = function () { backupNow(); };
+        body.appendChild(b);
+        body.appendChild(rowEl({ icon: "🗂", label: "النسخة بتتحفظ", sub: "ملف JSON على جهازك فيه رسايلك" }));
+      }
+    };
+  }
+  function callsScreen() {
+    return {
+      title: "المكالمات", build: function (body) {
+        body.appendChild(rowEl({
+          icon: "📞", label: "سجل المكالمات", sub: "افتح تبويب المكالمات", onClick: function () {
+            stack = []; pane().classList.add("hidden");
+            var tab = [].slice.call(document.querySelectorAll("button,a,div,span")).filter(function (e) { return (e.innerText || "").trim() === "المكالمات"; }).pop();
+            if (tab) tab.click();
+          }
+        }));
+        body.appendChild(rowEl({ icon: "🎙", label: "مكالمات صوتية", sub: "بصوت واضح عبر الإنترنت" }));
+      }
+    };
+  }
+  function infoScreen(title, text) {
+    return {
+      title: title, build: function (body) {
+        var d = document.createElement("div");
+        d.style.cssText = "font-size:14px;line-height:1.9;white-space:pre-wrap;padding:6px 4px";
+        d.textContent = text;
+        body.appendChild(d);
+      }
+    };
+  }
+  var FAQ = "• مش لاقي صاحبك؟ افتح تبويب الدردشة وابعت كود صاحبك له، وهو يكتبه عندك.\n• الرسايل مش بتوصل؟ اتأكد إن النت شغال واقفل التطبيق وافتحه تاني.\n• الإشعارات مش بتيجي؟ افتح الإعدادات ← الإشعارات وفعّلها، وفي الأندرويد اسمح للإشعارات من إعدادات الجهاز.\n• عايز تنقل رسايلك؟ الإعدادات ← الدردشات ← نسخة احتياطية الآن.";
+  var PRIV = "لمتنا تطبيق للعيلة بس.\n• رسايلك بتتخزن في قاعدة بيانات التطبيق ومحدش بيشوفها غير اللي في الدردشة.\n• مفيش إعلانات ومفيش تتبع.\n• تقدر تعمل نسخة احتياطية من رسايلك في أي وقت من الإعدادات ← الدردشات.\n• الصور اللي ترفعها بتتحفظ على جهازك وبتتحول لصورة مصغرة قبل الرفع.";
+  function helpScreen() {
+    return {
+      title: "المساعدة", build: function (body) {
+        var v = (document.querySelector('meta[name="app-build"]') || {}).content || "";
+        body.appendChild(rowEl({ icon: "📱", label: "Lamtna", sub: "نسخة التطبيق", value: v }));
+        body.appendChild(rowEl({ icon: "❓", label: "أسئلة شائعة", onClick: function () { push(infoScreen("أسئلة شائعة", FAQ)); } }));
+        body.appendChild(rowEl({ icon: "🛡", label: "الخصوصية", onClick: function () { push(infoScreen("الخصوصية", PRIV)); } }));
+        body.appendChild(rowEl({
+          icon: "💬", label: "ابعت مشكلة", sub: "على واتساب", onClick: function () {
+            try { window.open("https://wa.me/201220023187?text=" + encodeURIComponent("مشكلة في تطبيق لمتنا (نسخة " + v + ")"), "_blank"); }
+            catch (e) { B.toast("مش قادر أفتح واتساب"); }
+          }
+        }));
+      }
+    };
+  }
+  function gate() {
+    var s = prefs();
+    if (!s.appLock) return;
+    if (document.getElementById("ltGate")) return;
+    try { if (sessionStorage.getItem("ltUnlocked") === s.appLock) return; } catch (e) {}
+    var o = document.createElement("div");
+    o.id = "ltGate";
+    o.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b141a;color:#e9edf1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;direction:rtl;padding:24px";
+    o.innerHTML = '<div style="font-size:19px;font-weight:600">Lamtna مقفول</div><div style="font-size:14px;opacity:.75">اكتب الرقم السري</div>';
+    var inp = document.createElement("input");
+    inp.type = "password"; inp.setAttribute("inputmode", "numeric"); inp.maxLength = 8;
+    inp.style.cssText = "width:200px;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:inherit;font-size:22px;text-align:center;letter-spacing:8px";
+    o.appendChild(inp);
+    var b = document.createElement("button"); b.textContent = "فتح";
+    b.style.cssText = "padding:12px 28px;border-radius:14px;border:0;background:#00a884;color:#04221b;font-weight:700;font-size:16px";
+    b.onclick = function () {
+      if (fnv(inp.value.trim()) === s.appLock) { try { sessionStorage.setItem("ltUnlocked", s.appLock); } catch (e) {} o.remove(); }
+      else { inp.value = ""; B.toast("الرقم غلط"); }
+    };
+    o.appendChild(b);
+    document.body.appendChild(o);
+    setTimeout(function () { inp.focus(); }, 120);
   }
 
   // ---- helpers ----------------------------------------------------------
@@ -948,21 +1155,20 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     body.appendChild(c);
     setTimeout(function () { ta.focus(); }, 80);
   }
+  function filePick(id, cb) {
+    var old = document.getElementById(id); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = id;
+    inp.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
+    inp.onchange = function () { var f = inp.files && inp.files[0]; if (f) cb(f); };
+    document.body.appendChild(inp);
+    try { inp.click(); } catch (e) {}
+    return inp;
+  }
   function pickPhoto() {
-    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; if (!f) return;
-      compress(f, 512, function (dataUrl) { updateProfile({ avatar_url: dataUrl }); });
-    };
-    inp.click();
+    filePick("setPhotoPick", function (f) { compress(f, 512, function (d) { updateProfile({ avatar_url: d }); }); });
   }
   function pickWall() {
-    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; if (!f) return;
-      compress(f, 1400, function (dataUrl) { prefs().wall = dataUrl; savePrefs(); render(); });
-    };
-    inp.click();
+    filePick("setWallPick", function (f) { compress(f, 1400, function (d) { prefs().wall = d; savePrefs(); render(); B.toast("اتحفظت الخلفية"); }); });
   }
   function compress(file, max, cb) {
     try {
@@ -996,6 +1202,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     if (card && card.parentNode) card.parentNode.insertBefore(b, card.nextSibling);
     else paneMe.appendChild(b);
     applyAll();
+    gate();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   var t = setInterval(function () { mount(); if (document.getElementById("setOpen")) clearInterval(t); }, 1500);
