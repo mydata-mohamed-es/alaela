@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.48">
+<meta name="app-build" content="4.1.49">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1256,6 +1256,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       ".st-av img{width:100%;height:100%;object-fit:cover}",
       ".st-nm{font-size:11px;color:#9fb0c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
       "html.lt-light .st-nm{color:#5b6b7b}",
+      "html.lt-light .st-ring.seen,html.lt-light .st-ring.mine{background:rgba(0,0,0,.16)}",
       "html.lt-light .st-av{border-color:#eef1f5}",
       ".st-add{position:absolute;left:0;bottom:0;width:20px;height:20px;border-radius:50%;background:#00a884;color:#04221b;",
       "  font-weight:700;font-size:14px;line-height:20px;text-align:center;border:2px solid #0b141a}",
@@ -1375,7 +1376,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     var mine = mineRows();
     var m = document.createElement("div");
     m.className = "st-item";
-    var ringCls = "st-ring mine";
+    var ringCls = mine.length ? "st-ring" : "st-ring mine";
     m.innerHTML = '<div class="' + ringCls + '" style="position:relative">' +
       avatarHtml(me(), "st-av") +
       (mine.length ? "" : '<div class="st-add">+</div>') + "</div>" +
