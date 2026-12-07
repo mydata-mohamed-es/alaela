@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.37">
+<meta name="app-build" content="4.1.38">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -798,7 +798,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     p.querySelector(".bk").onclick = function () { back(); };
     return p;
   }
-  function open(screen) { stack = [screen]; render(); var p = pane(); p.classList.remove("hidden"); }
+  function open(screen) { stack = [screen]; render(); var p = pane(); p.classList.remove("hidden"); applyAll(); }
   function push(screen) { stack.push(screen); render(); }
   function back() { stack.pop(); if (!stack.length) { pane().classList.add("hidden"); return; } render(); }
   function render() {
@@ -999,6 +999,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
   var t = setInterval(function () { mount(); if (document.getElementById("setOpen")) clearInterval(t); }, 1500);
+  [600, 1800, 3200, 6000].forEach(function (ms) { setTimeout(function () { mount(); applyAll(); }, ms); });
   setTimeout(mount, 2500);
   window.__ltSettings = function () { open(settingsScreen()); };
   applyAll();
