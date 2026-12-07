@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.15">
+<meta name="app-build" content="4.1.19">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>لمتنا</title>
@@ -407,6 +407,96 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
    });
    ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
  }
+})();</script>
+<script>(function(){
+ if(window.__callsTab)return; window.__callsTab=1;
+ var SB=(document.querySelector('meta[name="sb-url"]')||{}).content||'';
+ var KEY=(document.querySelector('meta[name="sb-key"]')||{}).content||'';
+ var REF=(SB.split('//')[1]||'').split('.')[0];
+ function tok(){try{var raw=localStorage.getItem('sb-'+REF+'-auth-token');if(!raw)return null;var o=JSON.parse(raw);return (o&&(o.access_token||(o.currentSession&&o.currentSession.access_token)))||null;}catch(e){return null;}}
+ function uid(){try{var raw=localStorage.getItem('sb-'+REF+'-auth-token');if(!raw)return null;var o=JSON.parse(raw);var s=o&&(o.user||(o.currentSession&&o.currentSession.user));return s&&s.id||null;}catch(e){return null;}}
+ function hdr(t){return {'apikey':KEY,'Authorization':'Bearer '+t,'Accept':'application/json'};}
+ function el(t,c,x){var d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d;}
+ function get(path){var t=tok();if(!t)return Promise.reject(new Error('no-session'));return fetch(SB+path,{headers:hdr(t)}).then(function(r){if(!r.ok)throw new Error('http-'+r.status);return r.json();});}
+ function rpc(fn,body){var t=tok();if(!t)return Promise.reject(new Error('no-session'));return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign(hdr(t),{'Content-Type':'application/json'}),body:JSON.stringify(body||{})}).then(function(r){if(!r.ok)throw new Error('http-'+r.status);return r.json();});}
+ function dur(sec){var s=Math.max(0,Math.round(sec||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+ function rel(iso){try{var d=(Date.now()-new Date(iso).getTime())/1000;if(d<60)return 'دلوقتي';if(d<3600)return Math.floor(d/60)+' د';if(d<86400)return Math.floor(d/3600)+' س';if(d<604800)return Math.floor(d/86400)+' ي';return new Date(iso).toLocaleDateString('ar-EG');}catch(e){return '';}}
+
+ var tabs=document.querySelector('.h-tabs');
+ var main=document.getElementById('main');
+ if(!tabs||!main)return;
+ var PH="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.6 10.8c1.4 2.8 3.8 5.2 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .8-.2 1l-2.2 2.2z'/></svg>";
+ var st=document.createElement('style');
+ st.textContent=".call-dot{opacity:.55}.call-t{font-variant-numeric:tabular-nums}body:not(.anon) #hdr .h-tabs .tab[data-tab='calls']:before{-webkit-mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\");mask-image:url(\"data:image/svg+xml;utf8,"+PH+"\")}";
+ document.head.appendChild(st);
+ var btn=el('button','tab','المكالمات'); btn.type='button'; btn.id='tabCallsX'; btn.setAttribute('data-tab','calls');
+ tabs.appendChild(btn);
+ var pane=el('section','pane hidden'); pane.id='callsPaneX';
+ main.appendChild(pane);
+ var loaded=false;
+
+ function othersOff(){
+   ['tabChats','tabGroups','tabMe'].forEach(function(id){var b=document.getElementById(id);if(b)b.classList.remove('on');});
+   btn.classList.add('on');
+   ['list','empty','mePane'].forEach(function(id){var s=document.getElementById(id);if(s)s.classList.add('hidden');});
+   var sw=document.getElementById('searchWrap'); if(sw) sw.classList.add('hidden');
+   pane.classList.remove('hidden');
+ }
+ ['tabChats','tabGroups','tabMe'].forEach(function(id){
+   var b=document.getElementById(id); if(!b)return;
+   b.addEventListener('click',function(){ pane.classList.add('hidden'); btn.classList.remove('on'); });
+ });
+ btn.addEventListener('click',function(){ othersOff(); render(); });
+
+ function render(){
+   var me=uid(); var t=tok();
+   pane.textContent='';
+   if(!me||!t){ pane.appendChild(el('div','empty-card','سجّل دخول الأول عشان تشوف مكالماتك')); return; }
+   var q='/rest/v1/calls?select=id,caller,callee,conversation_id,kind,status,created_at,answered_at,ended_at,is_group&or=(caller.eq.'+me+',callee.eq.'+me+')&order=created_at.desc&limit=50';
+   get(q).then(function(rows){
+     pane.textContent='';
+     if(!rows||!rows.length){ pane.appendChild(el('div','empty-card','مفيش مكالمات لسه')); return; }
+     var ids=[]; rows.forEach(function(c){var o=(c.caller===me?c.callee:c.caller); if(o&&ids.indexOf(o)<0)ids.push(o);});
+     var pq=ids.length?('/rest/v1/profiles?select=id,nickname,emoji,avatar_url&id=in.('+ids.join(',')+')'):null;
+     return (pq?get(pq):Promise.resolve([])).then(function(profs){
+       var pm={}; (profs||[]).forEach(function(p){pm[p.id]=p;});
+       rows.forEach(function(c){
+         var out=c.caller===me, other=out?c.callee:c.caller, p=pm[other]||{};
+         var answered=!!(c.answered_at||c.status==='answered');
+         var missed=!out&&!answered;
+         var row=el('div','row');
+         var av=el('div','av');
+         if(p.avatar_url){var im=el('img','av-img');im.src=p.avatar_url;av.appendChild(im);}
+         else av.textContent=p.emoji||(c.is_group?'👥':'👤');
+         var mid=el('div','mid'); mid.style.flex='1 1 auto'; mid.style.minWidth='0';
+         mid.appendChild(el('div','nm',p.nickname||(c.is_group?'جروب':'مستخدم')));
+         var meta=el('div','call-meta');
+         var ico=el('span','call-ico'+(missed?' miss':''),missed?'↙':(out?'↗':'↙'));
+         meta.appendChild(ico);
+         meta.appendChild(el('span','call-lbl',missed?'مكالمة فايتة':(out?'مكالمة رايحة':'مكالمة جاية')));
+         var tt=el('span','call-t',rel(c.created_at)); tt.setAttribute('dir','ltr'); meta.appendChild(tt);
+         if(answered&&c.answered_at&&c.ended_at){
+           var dd=el('span','call-dur','مدة ' + dur((new Date(c.ended_at)-new Date(c.answered_at))/1000));
+           meta.appendChild(dd);
+         }
+         mid.appendChild(meta);
+         row.appendChild(av); row.appendChild(mid);
+         row.addEventListener('click',function(){
+           var cid=c.conversation_id;
+           var go=function(id){ location.href='app.html?conv='+encodeURIComponent(id); };
+           if(cid){ go(cid); return; }
+           if(!other) return;
+           rpc('open_dm',{other:other}).then(function(r){
+             var v=Array.isArray(r)?r[0]:r; var id=v&&(v.cid||v.id||(typeof v==='string'?v:null));
+             if(id) go(id);
+           }).catch(function(){});
+         });
+         pane.appendChild(row);
+       });
+     });
+   }).catch(function(e){ pane.textContent=''; pane.appendChild(el('div','empty-card','مش قادر أجيب المكالمات دلوقتي')); });
+ }
+ window.__callsRender=render;
 })();</script>
 </body>
 </html>
