@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.62">
+<meta name="app-build" content="4.1.63">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -2026,14 +2026,22 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     var addBtn = el("button", "ltbtn", T().add); addBtn.type = "button";
     ft.appendChild(addBtn);
     addBtn.addEventListener("click", async function () {
-      var all = [];
+      var cand = [];
       try {
-        var r = await sb().from("profiles").select("id,nickname,emoji").limit(200);
-        all = (r.data || []).filter(function (p) { return members.indexOf(p.id) < 0; });
-      } catch (e) { all = []; }
-      if (!all.length) { toast(T().none); return; }
-      var pick = el("div", "ltlst");
-      all.forEach(function (p) {
+        var rc = await sb().from("connections").select("a,b").or("a.eq." + me() + ",b.eq." + me());
+        var other = [];
+        (rc.data || []).forEach(function (r) {
+          var u = r.a === me() ? r.b : r.a;
+          if (u && members.indexOf(u) < 0 && other.indexOf(u) < 0) other.push(u);
+        });
+        if (other.length) {
+          var rp = await sb().from("profiles").select("id,nickname,emoji").in("id", other);
+          cand = rp.data || [];
+        }
+      } catch (e) { cand = []; }
+      if (!cand.length) { toast(T().none); return; }
+      var wrap = el("div", "ltlst");
+      cand.forEach(function (p) {
         var row = el("div", "ltrow");
         row.appendChild(el("div", "ltav", p.emoji || (p.nickname || "?").slice(0, 1)));
         var mid = el("div", "ltmid");
@@ -2050,10 +2058,8 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           } catch (e) { b.disabled = false; toast(T().err); }
         });
         row.appendChild(b);
-        pick.appendChild(row);
+        wrap.appendChild(row);
       });
-      var wrap = el("div", "ltlst");
-      wrap.appendChild(pick);
       box.insertBefore(wrap, ft);
     });
 
