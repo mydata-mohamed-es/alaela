@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.65">
+<meta name="app-build" content="4.1.66">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -2142,6 +2142,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
   var last = 0, tries = 0;
   window.__ltRtSync = function (why) {
     try {
+      last = Date.now();
       __ltRtLog("resync: " + why);
       var cl = null;
       try { cl = window.__sb || null; } catch (e) {}
@@ -2154,9 +2155,11 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       } else if (window.__ltRtOpen) window.__ltRtOpen();
     } catch (e) { __ltRtLog("resync failed: " + e); }
   };
+  window.__ltRtQuiet = 1;
   window.__ltRtState = function (st) {
     __ltRtLog("channel: " + st);
-    if (st === "SUBSCRIBED") { tries = 0; return; }
+    if (st === "SUBSCRIBED") { tries = 0; last = Date.now(); return; }
+    if (Date.now() - last < 8000) { __ltRtLog("churn ignored: " + st); return; }
     if (st === "CLOSED" || st === "CHANNEL_ERROR" || st === "TIMED_OUT") {
       tries++;
       if (tries > 12) return;
