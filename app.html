@@ -2241,6 +2241,8 @@ html.lt-light body:not(.anon) #hdr .h-tabs{background:rgba(255,255,255,.86)!impo
 body:not(.anon) #hdr .h-tabs .tab{transition:color var(--lt-d1) var(--lt-ease),transform var(--lt-d1) var(--lt-ease)}
 body:not(.anon) #hdr .h-tabs .tab:active{transform:scale(.93)}
 body:not(.anon) #hdr .h-tabs .tab.on:before{filter:drop-shadow(0 0 9px rgba(74,140,255,.55))}
+html.lt-light body:not(.anon) #hdr .h-tabs .tab.on{color:#1f7ae0!important}
+html.lt-light body:not(.anon) #hdr .h-tabs .tab.on:before{background-color:#1f7ae0!important;filter:none}
 
 /* ---- cards ---- */
 .glass{border-color:var(--lt-hair)!important;box-shadow:var(--lt-shadow)}
@@ -2309,7 +2311,9 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   document.addEventListener('click', function(e){
     var t = e.target;
     if(!t || !t.closest) return;
-    if(t.closest('.tab') || t.closest('#list .row') || t.closest('#thBack') || t.closest('#mePane') || t.closest('.set-row')) bump();
+    if(t.closest('.tab') || t.closest('#list .row') || t.closest('#thBack') || t.closest('.set-row')){
+      bump(); setTimeout(schedule, 60); setTimeout(schedule, 280);
+    }
   }, true);
 
   var seen = new Set();
@@ -2318,8 +2322,9 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
     if(el.dataset && el.dataset.id) return 'i:'+el.dataset.id;
     return 't:'+((el.textContent||'').trim().slice(0,42))+'|'+el.className;
   }
+  function visible(el){ return !!(el && (el.getClientRects().length || el.offsetParent !== null)); }
   function run(container, sel, step, cap, cls){
-    if(!container) return;
+    if(!container || !visible(container)) return;
     var items = container.querySelectorAll(sel);
     if(!items.length) return;
     var fresh = container.getAttribute('data-lt-epoch') !== String(epoch);
