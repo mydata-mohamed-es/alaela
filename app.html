@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.70">
+<meta name="app-build" content="4.1.72">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -2375,5 +2375,712 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   setTimeout(schedule, 1200);
   setTimeout(schedule, 2400);
 })();
-</script></body>
+</script><script>
+/* __ltMore 4.1.71 — the WhatsApp behaviours this build was still missing:
+   1) search inside a single conversation (the header search only searched chats)
+   2) tapping the header name/photo opens contact info (it did nothing before)
+   3) sending several photos or videos at once (the picker only ever sent one)
+   4) a draft per chat that survives switching chats or closing the app
+   Client-side only: uses tables that already exist (messages, conv_prefs,
+   profiles, msg_stars, storage bucket chatmedia). No schema change. */
+(function () {
+  if (window.__ltMore) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltMore = 1;
+
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function cur() { return B.cur(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var L = {
+    ar: {
+      searchTitle: "بحث في المحادثة",
+      searchPh: "ابحث في الرسائل",
+      searching: "بيدوّر…",
+      searchEmpty: "مفيش رسائل فيها الكلام ده",
+      searchErr: "مش قادر أدوّر دلوقتي",
+      searchHint: "اكتب كلمة من الرسالة",
+      notLoaded: "الرسالة دي أقدم من اللي محمّل — اسحب لفوق تحمّل الأقدم",
+      contact: "معلومات جهة الاتصال",
+      since: "في لمتنا من",
+      mute: "كتم الإشعارات",
+      unmute: "شيل الكتم",
+      archive: "أرشفة المحادثة",
+      unarchive: "شيل من الأرشيف",
+      starred: "الرسائل المميزة",
+      media: "الصور والفيديوهات",
+      mediaNone: "مفيش صور ولا فيديوهات لسه",
+      loading: "بيحمّل…",
+      upN: "بيحمّل",
+      upOf: "من",
+      upFail: "مش قادر أرفع الملف ده",
+      upDone: "اتبعتت",
+      you: "أنت",
+      photo: "صورة",
+      video: "فيديو",
+      file: "ملف",
+      draft: "مسودة",
+      saved: "اتحفظ",
+      fail: "مش قادر أعمل ده",
+      close: "✕",
+    },
+    en: {
+      searchTitle: "Search in chat",
+      searchPh: "Search messages",
+      searching: "Searching…",
+      searchEmpty: "No messages match that",
+      searchErr: "Could not search right now",
+      searchHint: "Type a word from the message",
+      notLoaded: "That message is older than what is loaded — scroll up to load more",
+      contact: "Contact info",
+      since: "On Lamtna since",
+      mute: "Mute notifications",
+      unmute: "Unmute",
+      archive: "Archive chat",
+      unarchive: "Unarchive",
+      starred: "Starred messages",
+      media: "Photos and videos",
+      mediaNone: "No photos or videos yet",
+      loading: "Loading…",
+      upN: "Sending",
+      upOf: "of",
+      upFail: "Could not upload that file",
+      upDone: "Sent",
+      you: "You",
+      photo: "Photo",
+      video: "Video",
+      file: "File",
+      draft: "Draft",
+      saved: "Saved",
+      fail: "Could not do that",
+      close: "✕",
+    },
+    tr: {
+      searchTitle: "Sohbette ara",
+      searchPh: "Mesajlarda ara",
+      searching: "Aranıyor…",
+      searchEmpty: "Eşleşen mesaj yok",
+      searchErr: "Şu anda aranamıyor",
+      searchHint: "Mesajdan bir kelime yaz",
+      notLoaded: "Bu mesaj yüklenenden daha eski — yukarı kaydır",
+      contact: "Kişi bilgisi",
+      since: "Lamtna'da",
+      mute: "Bildirimleri sessize al",
+      unmute: "Sesi aç",
+      archive: "Sohbeti arşivle",
+      unarchive: "Arşivden çıkar",
+      starred: "Yıldızlı mesajlar",
+      media: "Fotoğraflar ve videolar",
+      mediaNone: "Henüz fotoğraf veya video yok",
+      loading: "Yükleniyor…",
+      upN: "Gönderiliyor",
+      upOf: "/",
+      upFail: "Bu dosya yüklenemedi",
+      upDone: "Gönderildi",
+      you: "Sen",
+      photo: "Fotoğraf",
+      video: "Video",
+      file: "Dosya",
+      draft: "Taslak",
+      saved: "Kaydedildi",
+      fail: "Bu yapılamadı",
+      close: "✕",
+    },
+  };
+  function T() {
+    var l = document.documentElement.lang || "ar";
+    return L[l] || L.ar;
+  }
+
+  function el(tag, cls, txt) {
+    var d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (txt != null) d.textContent = txt;
+    return d;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s);
+  }
+  function loc() {
+    return document.documentElement.lang === "ar"
+      ? "ar-EG"
+      : document.documentElement.lang || "ar-EG";
+  }
+  function fmt(ts) {
+    try {
+      var d = new Date(ts), n = new Date();
+      var hm = d.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
+      if (d.toDateString() === n.toDateString()) return hm;
+      var dm = d.toLocaleDateString(loc(), { day: "2-digit", month: "2-digit" });
+      if (d.getFullYear() !== n.getFullYear())
+        dm = d.toLocaleDateString(loc(), { day: "2-digit", month: "2-digit", year: "numeric" });
+      return dm + " " + hm;
+    } catch (e) {
+      return "";
+    }
+  }
+  function avatarHtml(p, cls) {
+    var box = el("div", cls);
+    var av = p && p.avatar_url;
+    if (av && String(av).length > 3) {
+      var img = document.createElement("img");
+      img.src = av;
+      img.alt = "";
+      box.appendChild(img);
+    } else {
+      box.textContent = (p && (p.emoji || (p.nickname || "?").slice(0, 1))) || "?";
+    }
+    return box;
+  }
+  function snippet(m) {
+    if (!m) return "";
+    if (m.deleted_at) return "🚫";
+    if (m.body) return String(m.body);
+    if (m.image_url) return "📷 " + T().photo;
+    if (m.video_url) return "🎬 " + T().video;
+    if (m.audio_url) return "🎤";
+    if (m.sticker) return "☺";
+    if (m.file_url) return "📄 " + (m.file_name || T().file);
+    return "";
+  }
+
+  /* ---------------------------------------------------------------- css */
+  function css() {
+    if (document.getElementById("lt-more-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-more-css";
+    st.textContent = [
+      ".th-search{margin-inline-start:auto}",
+      "#thHdr .th-search{order:1}#thHdr #thMenu{order:2}",
+      /* search */
+      "#ltSearch{position:fixed;inset:0;z-index:9740;background:#0b141a;color:#e9edf1;display:flex;flex-direction:column;direction:rtl}",
+      "html.lt-light #ltSearch{background:#f7f9fb;color:#111b21}",
+      "#ltSearch .hd{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;flex:0 0 auto}",
+      "#ltSearch .hd input{flex:1;min-width:0;padding:11px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.14);",
+      "  background:rgba(255,255,255,.07);color:inherit;font-family:inherit;font-size:15px;outline:none;-webkit-appearance:none;appearance:none}",
+      "#ltSearch .hd input::-webkit-search-cancel-button{display:none}",
+      "html.lt-light #ltSearch .hd input{background:#fff;border-color:rgba(0,0,0,.12)}",
+      "#ltSearch .hd button{background:none;border:0;color:inherit;font-size:26px;line-height:1;padding:2px 10px}",
+      "#ltSearch .lst{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 8px calc(env(safe-area-inset-bottom,0px) + 14px)}",
+      "#ltSearch .r{display:flex;flex-direction:column;gap:3px;padding:11px 10px;border-radius:12px;cursor:pointer}",
+      "#ltSearch .r:active{background:rgba(255,255,255,.08)}",
+      "html.lt-light #ltSearch .r:active{background:rgba(0,0,0,.06)}",
+      "#ltSearch .who{font-size:12.5px;font-weight:600;color:#00a884}",
+      "#ltSearch .txt{font-size:14.5px;line-height:1.5;word-break:break-word;overflow:hidden;",
+      "  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}",
+      "#ltSearch .txt mark{background:rgba(0,168,132,.35);color:inherit;border-radius:3px;padding:0 1px}",
+      "#ltSearch .tm{font-size:11.5px;color:#8696a0}",
+      "#ltSearch .emp{padding:36px 20px;text-align:center;color:#8696a0;font-size:15px;line-height:1.7}",
+      /* contact sheet */
+      "#ltContact{position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}",
+      "#ltContact .box{position:relative;width:100%;max-height:84vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#111b21;color:#e9edf1;",
+      "  border-radius:18px 18px 0 0;direction:rtl;padding-bottom:env(safe-area-inset-bottom)}",
+      "html.lt-light #ltContact .box{background:#fff;color:#111b21}",
+      "#ltContact .x{position:absolute;inset-inline-end:14px;top:12px;background:none;border:0;color:inherit;font-size:22px;line-height:1}",
+      "#ltContact .top{display:flex;flex-direction:column;align-items:center;gap:9px;padding:26px 18px 16px}",
+      "#ltContact .cav{width:94px;height:94px;border-radius:50%;background:#24344a;display:flex;align-items:center;justify-content:center;",
+      "  font-size:40px;overflow:hidden;flex:0 0 auto}",
+      "#ltContact .cav img{width:100%;height:100%;object-fit:cover}",
+      "#ltContact .cnm{font-size:20px;font-weight:600;text-align:center}",
+      "#ltContact .csub{font-size:13px;color:#8696a0;text-align:center}",
+      "#ltContact .acts{display:flex;flex-direction:column;padding:4px 10px 16px;gap:2px}",
+      "#ltContact .b{display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:12px;background:none;border:0;",
+      "  color:inherit;font-family:inherit;font-size:15px;text-align:start;width:100%}",
+      "#ltContact .b:active{background:rgba(255,255,255,.08)}",
+      "html.lt-light #ltContact .b:active{background:rgba(0,0,0,.06)}",
+      "#ltContact .b .ic{font-size:18px;width:22px;text-align:center;flex:0 0 auto}",
+      "#ltContact .sec{padding:14px 20px 6px;font-size:12.5px;color:#8696a0}",
+      "#ltContact .gal{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 12px 18px}",
+      "#ltContact .gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#1d2735}",
+      "#ltContact .gal .mt{grid-column:1/-1;padding:14px 8px;text-align:center;color:#8696a0;font-size:14px}",
+      /* flash when a search result is jumped to */
+      ".ltm-flash{animation:ltmflash 1.5s ease}",
+      "@keyframes ltmflash{0%,100%{background:transparent}18%,62%{background:rgba(0,168,132,.30)}}",
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  function ovClose(ov) {
+    try { ov.remove(); } catch (e) {}
+  }
+
+  function jumpTo(id) {
+    var n = document.querySelector('.bub[data-mid="' + id + '"]');
+    if (!n) { toast(T().notLoaded); return false; }
+    try { n.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { n.scrollIntoView(); }
+    n.classList.remove("ltm-flash");
+    void n.offsetWidth;
+    n.classList.add("ltm-flash");
+    setTimeout(function () { n.classList.remove("ltm-flash"); }, 1700);
+    return true;
+  }
+
+  /* -------------------------------------------------------- in-chat search */
+  function mark(text, q) {
+    var frag = document.createDocumentFragment();
+    var s = esc(text), lq = q.toLowerCase(), idx = 0;
+    if (!lq) { frag.appendChild(document.createTextNode(s)); return frag; }
+    var low = s.toLowerCase();
+    while (true) {
+      var at = low.indexOf(lq, idx);
+      if (at < 0) { if (idx < s.length) frag.appendChild(document.createTextNode(s.slice(idx))); break; }
+      if (at > idx) frag.appendChild(document.createTextNode(s.slice(idx, at)));
+      var m = document.createElement("mark");
+      m.textContent = s.slice(at, at + q.length);
+      frag.appendChild(m);
+      idx = at + q.length;
+    }
+    return frag;
+  }
+
+  function openSearch() {
+    css();
+    var c = cur();
+    if (!c) return;
+    var existing = document.getElementById("ltSearch");
+    if (existing) existing.remove();
+
+    var ov = el("div");
+    ov.id = "ltSearch";
+    var hd = el("div", "hd");
+    var close = el("button", null, "‹");
+    close.type = "button";
+    close.setAttribute("aria-label", "back");
+    var inp = document.createElement("input");
+    inp.type = "search";
+    inp.placeholder = T().searchPh;
+    inp.setAttribute("autocomplete", "off");
+    hd.appendChild(close);
+    hd.appendChild(inp);
+    var lst = el("div", "lst");
+    ov.appendChild(hd);
+    ov.appendChild(lst);
+    document.body.appendChild(ov);
+    lst.appendChild(el("div", "emp", T().searchHint));
+
+    close.addEventListener("click", function () { ovClose(ov); });
+
+    var names = {};
+    if (c.peer && c.peer.id) names[c.peer.id] = c.peer.nickname || "";
+    if (me()) names[me()] = T().you;
+
+    function who(uid) {
+      if (names[uid] != null) return names[uid] || "—";
+      return "";
+    }
+
+    var seq = 0, tmr = null;
+    function run(q) {
+      var mine = ++seq;
+      lst.textContent = "";
+      lst.appendChild(el("div", "emp", T().searching));
+      sb()
+        .from("messages")
+        .select("id,body,created_at,sender_id,image_url,video_url,file_url,file_name,sticker,audio_url,deleted_at")
+        .eq("conversation_id", c.id)
+        .ilike("body", "%" + q.replace(/[%_]/g, "") + "%")
+        .order("created_at", { ascending: false })
+        .limit(60)
+        .then(function (r) {
+          if (mine !== seq) return;
+          if (r && r.error) throw new Error(r.error.message);
+          var rows = (r && r.data) || [];
+          var unknown = [];
+          rows.forEach(function (m) { if (names[m.sender_id] == null && unknown.indexOf(m.sender_id) < 0) unknown.push(m.sender_id); });
+          var after = function () {
+            if (mine !== seq) return;
+            lst.textContent = "";
+            if (!rows.length) { lst.appendChild(el("div", "emp", T().searchEmpty)); return; }
+            rows.forEach(function (m) {
+              var row = el("div", "r");
+              var w = who(m.sender_id);
+              if (w) row.appendChild(el("div", "who", w));
+              var txt = el("div", "txt");
+              txt.appendChild(mark(snippet(m), q));
+              row.appendChild(txt);
+              row.appendChild(el("div", "tm", fmt(m.created_at)));
+              row.addEventListener("click", function () {
+                ovClose(ov);
+                setTimeout(function () { jumpTo(m.id); }, 80);
+              });
+              lst.appendChild(row);
+            });
+          };
+          if (!unknown.length) return after();
+          sb()
+            .from("profiles")
+            .select("id,nickname")
+            .in("id", unknown)
+            .then(function (pr) {
+              ((pr && pr.data) || []).forEach(function (p) { names[p.id] = p.nickname || ""; });
+              after();
+            })
+            .catch(function () { after(); });
+        })
+        .catch(function () {
+          if (mine !== seq) return;
+          lst.textContent = "";
+          lst.appendChild(el("div", "emp", T().searchErr));
+        });
+    }
+
+    inp.addEventListener("input", function () {
+      var q = this.value.trim();
+      clearTimeout(tmr);
+      if (!q) { lst.textContent = ""; lst.appendChild(el("div", "emp", T().searchHint)); return; }
+      tmr = setTimeout(function () { run(q); }, 240);
+    });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+  }
+  window.__ltSearch = openSearch;
+
+  /* -------------------------------------------------------- contact info */
+  function prefWrite(patch) {
+    var c = cur();
+    if (!c) return Promise.reject(new Error("no-chat"));
+    var row = Object.assign({ user_id: me(), conversation_id: c.id }, patch);
+    return sb()
+      .from("conv_prefs")
+      .upsert(row, { onConflict: "user_id,conversation_id" })
+      .then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        var p = c.pref || (c.pref = {});
+        Object.keys(patch).forEach(function (k) { p[k] = patch[k]; });
+        return row;
+      });
+  }
+
+  function openContact() {
+    css();
+    var c = cur();
+    if (!c) return;
+    if (c.kind === "group") {
+      if (window.__ltGroupInfo) return window.__ltGroupInfo(c.id);
+    }
+    var peerId = (c.peer && c.peer.id) || null;
+    var old = document.getElementById("ltContact");
+    if (old) old.remove();
+
+    var ov = el("div");
+    ov.id = "ltContact";
+    var box = el("div", "box");
+    var x = el("button", "x", "✕");
+    x.type = "button";
+    x.addEventListener("click", function () { ovClose(ov); });
+    box.appendChild(x);
+    ov.appendChild(box);
+    ov.addEventListener("click", function (e) { if (e.target === ov) ovClose(ov); });
+    document.body.appendChild(ov);
+
+    var top = el("div", "top");
+    var nm = el("div", "cnm", (c.peer && c.peer.nickname) || c.title || "—");
+    var sub = el("div", "csub", T().loading);
+    top.appendChild(avatarHtml({ emoji: "👤" }, "cav"));
+    top.appendChild(nm);
+    top.appendChild(sub);
+    box.appendChild(top);
+
+    var acts = el("div", "acts");
+    box.appendChild(acts);
+
+    var galSec = el("div", "sec", T().media);
+    var gal = el("div", "gal");
+    box.appendChild(galSec);
+    box.appendChild(gal);
+    galSec.classList.add("hidden");
+
+    function paintActions() {
+      acts.textContent = "";
+      var p = c.pref || {};
+      var bMute = el("button", "b");
+      bMute.type = "button";
+      bMute.appendChild(el("span", "ic", "🔇"));
+      bMute.appendChild(el("span", null, p.muted ? T().unmute : T().mute));
+      bMute.addEventListener("click", function () {
+        bMute.disabled = true;
+        prefWrite({ muted: !p.muted })
+          .then(function () { paintActions(); toast(T().saved); })
+          .catch(function () { toast(T().fail); })
+          .then(function () { bMute.disabled = false; });
+      });
+      acts.appendChild(bMute);
+
+      var bArch = el("button", "b");
+      bArch.type = "button";
+      bArch.appendChild(el("span", "ic", "🗄"));
+      bArch.appendChild(el("span", null, p.archived ? T().unarchive : T().archive));
+      bArch.addEventListener("click", function () {
+        bArch.disabled = true;
+        prefWrite({ archived: !p.archived })
+          .then(function () { paintActions(); toast(T().saved); })
+          .catch(function () { toast(T().fail); })
+          .then(function () { bArch.disabled = false; });
+      });
+      acts.appendChild(bArch);
+
+      var bStar = el("button", "b");
+      bStar.type = "button";
+      bStar.appendChild(el("span", "ic", "⭐"));
+      bStar.appendChild(el("span", null, T().starred));
+      bStar.addEventListener("click", function () {
+        ovClose(ov);
+        if (window.__ltStarred) window.__ltStarred(c.id);
+      });
+      acts.appendChild(bStar);
+
+      var bSearch = el("button", "b");
+      bSearch.type = "button";
+      bSearch.appendChild(el("span", "ic", "🔍"));
+      bSearch.appendChild(el("span", null, T().searchTitle));
+      bSearch.addEventListener("click", function () {
+        ovClose(ov);
+        openSearch();
+      });
+      acts.appendChild(bSearch);
+    }
+    paintActions();
+
+    if (!peerId) {
+      sub.textContent = "";
+      return;
+    }
+
+    sb()
+      .from("profiles")
+      .select("id,nickname,emoji,avatar_url,created_at")
+      .eq("id", peerId)
+      .maybeSingle()
+      .then(function (r) {
+        var p = (r && r.data) || null;
+        if (!p) { sub.textContent = ""; return; }
+        nm.textContent = p.nickname || nm.textContent;
+        var oldAv = top.querySelector(".cav");
+        if (oldAv) top.replaceChild(avatarHtml(p, "cav"), oldAv);
+        sub.textContent = p.created_at ? T().since + " " + fmt(p.created_at).split(" ")[0] : "";
+      })
+      .catch(function () { sub.textContent = ""; });
+
+    sb()
+      .from("messages")
+      .select("id,image_url,created_at")
+      .eq("conversation_id", c.id)
+      .not("image_url", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(8)
+      .then(function (r) {
+        var rows = (r && r.data) || [];
+        galSec.classList.remove("hidden");
+        gal.textContent = "";
+        if (!rows.length) { gal.appendChild(el("div", "mt", T().mediaNone)); return; }
+        rows.forEach(function (m) {
+          var ref = String(m.image_url || "");
+          if (ref.indexOf("cm:") !== 0) return;
+          sb()
+            .storage.from("chatmedia")
+            .createSignedUrl(ref.slice(3), 3600)
+            .then(function (s) {
+              if (!s || s.error || !s.data) return;
+              var img = document.createElement("img");
+              img.src = s.data.signedUrl;
+              img.alt = "";
+              gal.appendChild(img);
+            })
+            .catch(function () {});
+        });
+      })
+      .catch(function () { galSec.classList.add("hidden"); });
+  }
+  window.__ltContact = openContact;
+
+  /* ------------------------------------------- several photos in one go
+     The picker the app builds accepts one file. We let it pick several and
+     then hand them to the app's own send path one at a time, so each file
+     gets the same compression, reply link and instant on-screen message as a
+     single send does. */
+  function bubCount() {
+    return document.querySelectorAll("#msgs .bub[data-mid]").length;
+  }
+
+  function pump(input, files) {
+    var i = 0;
+    function next() {
+      if (i >= files.length) return;
+      var f = files[i++];
+      var base = bubCount();
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(f);
+        input.files = dt.files;
+      } catch (e) {
+        toast(T().upFail);
+        next();
+        return;
+      }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      var waited = 0;
+      (function poll() {
+        waited += 300;
+        if (bubCount() > base || waited > 6000 || i >= files.length) {
+          if (i < files.length) setTimeout(next, 250);
+          return;
+        }
+        setTimeout(poll, 300);
+      })();
+    }
+    next();
+  }
+  /* the app builds a single-file picker for photo/video; allow several there */
+  try {
+    var nativeClick = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      try {
+        if (this.type === "file" && !this.multiple && !this.hasAttribute("capture") &&
+            /image|video/i.test(this.getAttribute("accept") || "")) {
+          this.multiple = true;
+        }
+      } catch (e) {}
+      return nativeClick.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  document.addEventListener(
+    "change",
+    function (ev) {
+      var inp = ev.target;
+      if (!inp || inp.type !== "file") return;
+      var fs = inp.files;
+      if (!fs || fs.length < 2) return; /* one file keeps the app's own path */
+      ev.stopPropagation();
+      var all = [];
+      for (var i = 0; i < fs.length; i++) all.push(fs[i]);
+      toast(T().upN + " " + all.length);
+      pump(inp, all);
+    },
+    true
+  );
+
+  /* --------------------------------------------------------------- drafts */
+  (function drafts() {
+    var KEYPRE = "lt.draft.";
+    var inp = document.getElementById("msgInput");
+    if (!inp) return;
+    function key() {
+      var c = cur();
+      return c ? KEYPRE + c.id : null;
+    }
+    inp.addEventListener("input", function () {
+      var k = key();
+      if (!k) return;
+      try {
+        if (inp.value && inp.value.trim()) localStorage.setItem(k, inp.value);
+        else localStorage.removeItem(k);
+      } catch (e) {}
+    });
+    var form = document.getElementById("composer");
+    if (form) {
+      form.addEventListener(
+        "submit",
+        function () {
+          var k = key();
+          if (!k) return;
+          try { localStorage.removeItem(k); } catch (e) {}
+          setTimeout(function () {
+            if (inp.value && inp.value.trim()) {
+              try { localStorage.setItem(k, inp.value); } catch (e) {}
+            }
+          }, 1400);
+        },
+        true
+      );
+    }
+    var lastConv = null;
+    function restore() {
+      var c = cur();
+      if (!c || c.id === lastConv) return;
+      lastConv = c.id;
+      var v = null;
+      try { v = localStorage.getItem(KEYPRE + c.id); } catch (e) {}
+      if (!v) return;
+      setTimeout(function () {
+        if (!cur() || cur().id !== c.id) return;
+        if (inp.value && inp.value.trim()) return;
+        inp.value = v;
+        try { inp.dispatchEvent(new Event("input")); } catch (e) {}
+      }, 280);
+    }
+    var th = document.getElementById("thread");
+    if (th) {
+      try {
+        new MutationObserver(restore).observe(th, { attributes: true, attributeFilter: ["class"] });
+      } catch (e) {}
+    }
+    var nm = document.getElementById("thName");
+    if (nm) {
+      try {
+        new MutationObserver(restore).observe(nm, { childList: true, characterData: true, subtree: true });
+      } catch (e) {}
+    }
+  })();
+
+  /* hardware back: close the top overlay first, then hand back to the app */
+  (function backFirst() {
+    var prev = window.__ltBack;
+    window.__ltBack = function () {
+      var ids = ["ltSearch", "ltContact", "ltGrp", "ltStar"];
+      for (var i = 0; i < ids.length; i++) {
+        var n = document.getElementById(ids[i]);
+        if (n && n.parentNode) { n.parentNode.removeChild(n); return true; }
+      }
+      var sheet = document.querySelector(".ov.on");
+      if (sheet && sheet.parentNode) { sheet.parentNode.removeChild(sheet); return true; }
+      return prev ? prev() : false;
+    };
+  })();
+
+  /* ------------------------------------------------- header wiring (once) */
+  function wire() {
+    css();
+    var hdr = document.getElementById("thHdr");
+    if (!hdr) return;
+    if (!hdr.querySelector(".th-search")) {
+      var b = el("button", "icon th-search", "🔍");
+      b.type = "button";
+      b.setAttribute("aria-label", T().searchTitle);
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openSearch();
+      });
+      var menu = document.getElementById("thMenu");
+      if (menu && menu.parentNode === hdr) hdr.insertBefore(b, menu);
+      else hdr.appendChild(b);
+    }
+    ["thAv", "thName"].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (!n || n.dataset.ltMore) return;
+      n.dataset.ltMore = "1";
+      n.style.cursor = "pointer";
+      n.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openContact();
+      });
+    });
+  }
+  var wireT = null;
+  function wireSoon() {
+    if (wireT) return;
+    wireT = setTimeout(function () { wireT = null; wire(); }, 120);
+  }
+  wire();
+  try {
+    new MutationObserver(wireSoon).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  setTimeout(wire, 800);
+  setTimeout(wire, 2500);
+})();
+</script>
+</body>
 </html>
