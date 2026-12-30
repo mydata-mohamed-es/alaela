@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.73">
+<meta name="app-build" content="4.1.74">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -2452,6 +2452,13 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       draft: "مسودة",
       saved: "اتحفظ",
       fail: "مش قادر أعمل ده",
+      block: "حظر جهة الاتصال",
+      unblock: "فك الحظر",
+      blockAsk: "تحظر جهة الاتصال دي؟ مش هتوصلها رسايل جديدة ومش هتوصلك منها.",
+      blockedBanner: "لقد حظرت جهة الاتصال هذه",
+      blockedNote: "لا يمكنك إرسال رسائل إلى جهة اتصال حظرتها",
+      blockedDone: "اتحظرت",
+      unblockedDone: "اتفك الحظر",
       close: "✕",
     },
     en: {
@@ -2483,6 +2490,13 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       draft: "Draft",
       saved: "Saved",
       fail: "Could not do that",
+      block: "Block contact",
+      unblock: "Unblock",
+      blockAsk: "Block this contact? No new messages either way.",
+      blockedBanner: "You blocked this contact",
+      blockedNote: "You cannot message a contact you blocked",
+      blockedDone: "Blocked",
+      unblockedDone: "Unblocked",
       close: "✕",
     },
     tr: {
@@ -2514,6 +2528,13 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       draft: "Taslak",
       saved: "Kaydedildi",
       fail: "Bu yapılamadı",
+      block: "Kişiyi engelle",
+      unblock: "Engeli kaldır",
+      blockAsk: "Bu kişi engellensin mi? İki yönde de yeni mesaj gelmez.",
+      blockedBanner: "Bu kişiyi engelledin",
+      blockedNote: "Engellediğin bir kişiye mesaj gönderemezsin",
+      blockedDone: "Engellendi",
+      unblockedDone: "Engel kaldırıldı",
       close: "✕",
     },
   };
@@ -2624,6 +2645,9 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       "#ltContact .gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#1d2735}",
       "#ltContact .gal .mt{grid-column:1/-1;padding:14px 8px;text-align:center;color:#8696a0;font-size:14px}",
       /* flash when a search result is jumped to */
+      "#ltBlockBar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:rgba(229,72,77,.14);",
+      "  border-bottom:1px solid rgba(229,72,77,.35);color:#ffb3b7;font-size:13px;flex:0 0 auto}",
+      "html.lt-light #ltBlockBar{background:rgba(229,72,77,.10);color:#b42318}",
       ".ltm-flash{animation:ltmflash 1.5s ease}",
       "@keyframes ltmflash{0%,100%{background:transparent}18%,62%{background:rgba(0,168,132,.30)}}",
     ].join("");
@@ -2780,6 +2804,31 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       });
   }
 
+  var blocked = false;
+  function paintBlockBar() {
+    var c = cur();
+    var th = document.getElementById("thread");
+    if (!c || !th) return;
+    var bar = document.getElementById("ltBlockBar");
+    if (!bar) {
+      bar = el("div");
+      bar.id = "ltBlockBar";
+      var hdr = document.getElementById("thHdr");
+      if (hdr && hdr.parentNode === th) th.insertBefore(bar, hdr.nextSibling);
+      else th.insertBefore(bar, th.firstChild);
+    }
+    if (!blocked) {
+      bar.remove();
+      var comp = document.getElementById("composer");
+      if (comp) comp.classList.remove("hidden");
+      return;
+    }
+    bar.textContent = "";
+    bar.appendChild(el("span", null, "🚫 " + T().blockedBanner));
+    var comp2 = document.getElementById("composer");
+    if (comp2) comp2.classList.add("hidden");
+  }
+
   function openContact() {
     css();
     var c = cur();
@@ -2788,6 +2837,15 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       if (window.__ltGroupInfo) return window.__ltGroupInfo(c.id);
     }
     var peerId = (c.peer && c.peer.id) || null;
+    blocked = false;
+    if (peerId) {
+      sb().from("blocks").select("blocked").eq("blocker", me()).eq("blocked", peerId)
+        .then(function (r) {
+          blocked = !!((r && r.data && r.data.length));
+          paintActions();
+          paintBlockBar();
+        }).catch(function () {});
+    }
     var old = document.getElementById("ltContact");
     if (old) old.remove();
 
@@ -2867,6 +2925,28 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
         openSearch();
       });
       acts.appendChild(bSearch);
+
+      if (peerId) {
+        var bBlock = el("button", "b");
+        bBlock.type = "button";
+        bBlock.style.color = "#e5484d";
+        bBlock.appendChild(el("span", "ic", "🚫"));
+        bBlock.appendChild(el("span", null, blocked ? T().unblock : T().block));
+        bBlock.addEventListener("click", function () {
+          bBlock.disabled = true;
+          var work = blocked
+            ? sb().from("blocks").delete().eq("blocker", me()).eq("blocked", peerId)
+            : sb().from("blocks").insert({ blocker: me(), blocked: peerId });
+          work.then(function (r) {
+            if (r && r.error) throw new Error(r.error.message);
+            blocked = !blocked;
+            toast(blocked ? T().blockedDone : T().unblockedDone);
+            paintActions();
+            paintBlockBar();
+          }).catch(function () { toast(T().fail); bBlock.disabled = false; });
+        });
+        acts.appendChild(bBlock);
+      }
     }
     paintActions();
 
