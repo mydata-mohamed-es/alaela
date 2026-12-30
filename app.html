@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.74">
+<meta name="app-build" content="4.1.75">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -3408,6 +3408,459 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
     try { new MutationObserver(watch).observe(th, { attributes: true, attributeFilter: ["class"] }); } catch (e) {}
   }
   setTimeout(watch, 900);
+})();
+</script>
+<script>
+/* __ltSelect 4.1.75 — delete for me, select several messages, forward to
+   several chats at once.
+   Uses the msg_hides table (user_id, message_id) that already exists with a
+   self-only policy, and plain message inserts for the forward copies. */
+(function () {
+  if (window.__ltSelect) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltSelect = 1;
+
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function cur() { return B.cur(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var L = {
+    ar: {
+      del: "حذف عندي", select: "تحديد", cancel: "إلغاء", chosen: "محدد",
+      fwd: "تحويل", fwdTitle: "تحويل إلى", send: "تحويل", none: "اختار محادثة الأول",
+      done: "اتحولت", fail: "مش قادر أعمل ده", hidden: "اتشالت من عندك",
+      mediaSkip: "الصور والملفات مش بتتحول لسه — اتبعت الكلام بس",
+      pick: "اختار رسايل الأول", noChats: "مفيش محادثات تانية",
+    },
+    en: {
+      del: "Delete for me", select: "Select", cancel: "Cancel", chosen: "selected",
+      fwd: "Forward", fwdTitle: "Forward to", send: "Forward", none: "Pick a chat first",
+      done: "Forwarded", fail: "Could not do that", hidden: "Removed for you",
+      mediaSkip: "Photos and files are not forwarded yet — text only",
+      pick: "Pick messages first", noChats: "No other chats",
+    },
+    tr: {
+      del: "Benden sil", select: "Seç", cancel: "Vazgeç", chosen: "seçili",
+      fwd: "İlet", fwdTitle: "Şuna ilet", send: "İlet", none: "Önce sohbet seç",
+      done: "İletildi", fail: "Bu yapılamadı", hidden: "Senin için kaldırıldı",
+      mediaSkip: "Fotoğraf ve dosyalar henüz iletilmiyor — sadece metin",
+      pick: "Önce mesaj seç", noChats: "Başka sohbet yok",
+    },
+  };
+  function T() {
+    var l = document.documentElement.lang || "ar";
+    return L[l] || L.ar;
+  }
+  function el(t, c, x) {
+    var d = document.createElement(t);
+    if (c) d.className = c;
+    if (x != null) d.textContent = x;
+    return d;
+  }
+
+  function css() {
+    if (document.getElementById("lt-sel-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-sel-css";
+    st.textContent = [
+      "#ltSelBar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:rgba(18,26,38,.95);",
+      "  border-bottom:1px solid rgba(255,255,255,.12);color:#e9edf1;font-size:14px;flex:0 0 auto}",
+      "html.lt-light #ltSelBar{background:#eef2f7;color:#111b21}",
+      "#ltSelBar .n{font-weight:700;min-width:20px}",
+      "#ltSelBar button{background:none;border:0;color:inherit;font-size:14px;padding:6px 8px;border-radius:10px}",
+      "#ltSelBar button.act{background:rgba(0,168,132,.18);color:#00c39a;font-weight:600}",
+      "html.lt-light #ltSelBar button.act{color:#007a5f}",
+      "#ltSelBar .sp{flex:1}",
+      ".bub.lt-sel{outline:2px solid #00a884;outline-offset:1px;border-radius:14px}",
+      ".bub.lt-sel::after{content:'✓';position:absolute;inset-inline-end:6px;top:4px;font-size:12px;color:#00a884}",
+      ".bub{position:relative}",
+      "#ltFwd{position:fixed;inset:0;z-index:9760;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}",
+      "#ltFwd .box{width:100%;max-height:80vh;display:flex;flex-direction:column;background:#111b21;color:#e9edf1;",
+      "  border-radius:18px 18px 0 0;direction:rtl;padding-bottom:env(safe-area-inset-bottom)}",
+      "html.lt-light #ltFwd .box{background:#fff;color:#111b21}",
+      "#ltFwd .hd{padding:16px 16px 8px;font-size:17px;font-weight:600;flex:0 0 auto}",
+      "#ltFwd .lst{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 8px 8px;flex:1}",
+      "#ltFwd .row{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:12px}",
+      "#ltFwd .row.on{background:rgba(0,168,132,.16)}",
+      "#ltFwd .av{width:34px;height:34px;border-radius:50%;background:#24344a;display:flex;align-items:center;",
+      "  justify-content:center;font-size:16px;flex:0 0 auto;overflow:hidden}",
+      "#ltFwd .nm{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "#ltFwd .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid #5b6b7d;flex:0 0 auto}",
+      "#ltFwd .row.on .ck{background:#00a884;border-color:#00a884}",
+      "#ltFwd .ft{padding:10px 12px 14px;display:flex;gap:8px;flex:0 0 auto}",
+      "#ltFwd .ft button{flex:1;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.14);",
+      "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:15px}",
+      "#ltFwd .ft button.go{background:#00a884;color:#04221b;border:0;font-weight:700}",
+      "#ltFwd .ft button:disabled{opacity:.5}",
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  /* ------------------------------------------------- who I hid from myself */
+  var hidden = null;
+  var hiddenFor = null;
+  function loadHidden(cb) {
+    var c = cur();
+    if (!c) return;
+    if (hiddenFor === c.id && hidden) { cb && cb(); return; }
+    hiddenFor = c.id;
+    hidden = hidden || {};
+    sb()
+      .from("msg_hides")
+      .select("message_id")
+      .eq("user_id", me())
+      .then(function (r) {
+        var m = {};
+        ((r && r.data) || []).forEach(function (x) { m[x.message_id] = 1; });
+        hidden = m;
+        applyHidden();
+        cb && cb();
+      })
+      .catch(function () {});
+  }
+  function applyHidden() {
+    if (!hidden) return;
+    var ids = Object.keys(hidden);
+    if (!ids.length) return;
+    ids.forEach(function (id) {
+      var n = document.querySelector('.bub[data-mid="' + id + '"]');
+      if (n && n.style.display !== "none") n.style.display = "none";
+    });
+  }
+
+  /* ------------------------------------------------------- selection mode */
+  var selecting = false;
+  var picked = {};
+
+  function bar() {
+    css();
+    var th = document.getElementById("thread");
+    if (!th) return null;
+    var b = document.getElementById("ltSelBar");
+    if (!b) {
+      b = el("div");
+      b.id = "ltSelBar";
+      var hdr = document.getElementById("thHdr");
+      if (hdr && hdr.parentNode === th) th.insertBefore(b, hdr.nextSibling);
+      else th.insertBefore(b, th.firstChild);
+    }
+    return b;
+  }
+
+  function count() { return Object.keys(picked).length; }
+
+  function paintBar() {
+    var b = bar();
+    if (!b) return;
+    b.textContent = "";
+    if (!selecting) { b.remove(); return; }
+    var n = el("span", "n", String(count()));
+    var lbl = el("span", null, T().chosen);
+    var sp = el("span", "sp");
+    var fwd = el("button", "act", T().fwd);
+    fwd.type = "button";
+    fwd.addEventListener("click", function () {
+      if (!count()) { toast(T().pick); return; }
+      openForward(Object.keys(picked));
+    });
+    var del = el("button", "act", T().del);
+    del.type = "button";
+    del.addEventListener("click", function () { deleteForMe(Object.keys(picked)); });
+    var x = el("button", null, T().cancel);
+    x.type = "button";
+    x.addEventListener("click", exitSelect);
+    b.appendChild(n); b.appendChild(lbl); b.appendChild(sp);
+    b.appendChild(fwd); b.appendChild(del); b.appendChild(x);
+  }
+
+  function enterSelect(mid) {
+    selecting = true;
+    picked = {};
+    if (mid) picked[mid] = 1;
+    paintBar();
+    paintSelection();
+  }
+  function exitSelect() {
+    selecting = false;
+    picked = {};
+    var b = document.getElementById("ltSelBar");
+    if (b) b.remove();
+    paintSelection();
+  }
+  function paintSelection() {
+    var nodes = document.querySelectorAll("#msgs .bub[data-mid]");
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      var on = selecting && picked[n.dataset.mid];
+      n.classList.toggle("lt-sel", !!on);
+    }
+  }
+
+  /* taps inside the chat while selecting toggle a message instead of the app's
+     own handlers */
+  document.addEventListener(
+    "click",
+    function (e) {
+      if (!selecting) return;
+      var b = e.target && e.target.closest ? e.target.closest(".bub[data-mid]") : null;
+      if (!b) return;
+      e.stopPropagation();
+      e.preventDefault();
+      var id = b.dataset.mid;
+      if (picked[id]) delete picked[id];
+      else picked[id] = 1;
+      paintBar();
+      paintSelection();
+    },
+    true
+  );
+  ["pointerdown", "touchstart", "contextmenu"].forEach(function (evt) {
+    document.addEventListener(
+      evt,
+      function (e) {
+        if (!selecting) return;
+        var b = e.target && e.target.closest ? e.target.closest(".bub[data-mid]") : null;
+        if (b) { e.stopPropagation(); if (evt === "contextmenu") e.preventDefault(); }
+      },
+      true
+    );
+  });
+
+  /* ------------------------------------------------------- delete for me */
+  function deleteForMe(ids) {
+    if (!ids || !ids.length) return;
+    var rows = ids.map(function (id) { return { user_id: me(), message_id: id }; });
+    sb()
+      .from("msg_hides")
+      .insert(rows)
+      .then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        hidden = hidden || {};
+        ids.forEach(function (id) {
+          hidden[id] = 1;
+          var n = document.querySelector('.bub[data-mid="' + id + '"]');
+          if (n) n.style.display = "none";
+        });
+        toast(T().hidden);
+        exitSelect();
+      })
+      .catch(function () { toast(T().fail); });
+  }
+
+  /* ------------------------------------------------- forward to many chats */
+  function chatList() {
+    return sb()
+      .from("conversation_members")
+      .select("conversation_id")
+      .eq("user_id", me())
+      .then(function (r) {
+        var ids = ((r && r.data) || []).map(function (x) { return x.conversation_id; });
+        var mine = cur() ? cur().id : null;
+        ids = ids.filter(function (i) { return i !== mine; });
+        if (!ids.length) return [];
+        return Promise.all([
+          sb().from("conversations").select("id,title,kind,photo_url").in("id", ids),
+          sb().from("conversation_members").select("conversation_id,user_id").in("conversation_id", ids),
+        ]).then(function (res) {
+          var convs = ((res[0] && res[0].data) || []);
+          var mems = ((res[1] && res[1].data) || []);
+          var peers = [];
+          mems.forEach(function (m) {
+            if (m.user_id !== me() && peers.indexOf(m.user_id) < 0) peers.push(m.user_id);
+          });
+          var profP = peers.length
+            ? sb().from("profiles").select("id,nickname,emoji").in("id", peers)
+            : Promise.resolve({ data: [] });
+          return profP.then(function (pr) {
+            var profs = {};
+            ((pr && pr.data) || []).forEach(function (p) { profs[p.id] = p; });
+            return convs.map(function (c) {
+              var peerId = null;
+              mems.forEach(function (m) {
+                if (m.conversation_id === c.id && m.user_id !== me()) peerId = peerId || m.user_id;
+              });
+              var p = peerId ? profs[peerId] : null;
+              return {
+                id: c.id,
+                kind: c.kind,
+                name: c.kind === "group" ? c.title || "—" : (p && p.nickname) || "—",
+                emoji: (p && p.emoji) || (c.kind === "group" ? "👥" : "👤"),
+              };
+            });
+          });
+        });
+      });
+  }
+
+  function openForward(ids) {
+    css();
+    var old = document.getElementById("ltFwd");
+    if (old) old.remove();
+    var ov = el("div");
+    ov.id = "ltFwd";
+    var box = el("div", "box");
+    var hd = el("div", "hd", T().fwdTitle);
+    var lst = el("div", "lst", "…");
+    var ft = el("div", "ft");
+    var go = el("button", "go", T().send);
+    go.type = "button";
+    go.disabled = true;
+    var cancel = el("button", null, T().cancel);
+    cancel.type = "button";
+    ft.appendChild(cancel); ft.appendChild(go);
+    box.appendChild(hd); box.appendChild(lst); box.appendChild(ft);
+    ov.appendChild(box);
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+    cancel.addEventListener("click", function () { ov.remove(); });
+
+    var chosen = {};
+    chatList()
+      .then(function (list) {
+        lst.textContent = "";
+        if (!list.length) { lst.appendChild(el("div", "hd", T().noChats)); return; }
+        list.forEach(function (c) {
+          var row = el("div", "row");
+          var av = el("div", "av", c.emoji);
+          var nm = el("div", "nm", c.name);
+          var ck = el("div", "ck");
+          row.appendChild(av); row.appendChild(nm); row.appendChild(ck);
+          row.addEventListener("click", function () {
+            if (chosen[c.id]) delete chosen[c.id];
+            else chosen[c.id] = 1;
+            row.classList.toggle("on", !!chosen[c.id]);
+            go.disabled = !Object.keys(chosen).length;
+          });
+          lst.appendChild(row);
+        });
+      })
+      .catch(function () { lst.textContent = T().fail; });
+
+    go.addEventListener("click", function () {
+      var targets = Object.keys(chosen);
+      if (!targets.length) { toast(T().none); return; }
+      go.disabled = true;
+      forwardTo(ids, targets).then(function (res) {
+        ov.remove();
+        exitSelect();
+        if (res.skipped) toast(T().mediaSkip);
+        else toast(T().done);
+      }).catch(function () { go.disabled = false; toast(T().fail); });
+    });
+  }
+
+  function forwardTo(ids, targets) {
+    return sb()
+      .from("messages")
+      .select("id,body,sticker,audio_url,audio_ms,image_url,video_url,file_url,file_name,file_size")
+      .in("id", ids)
+      .then(function (r) {
+        var rows = (r && r.data) || [];
+        var skipped = 0;
+        var copies = [];
+        rows.forEach(function (m) {
+          if (m.image_url || m.video_url || m.file_url) { skipped++; return; }
+          targets.forEach(function (cid) {
+            copies.push({
+              conversation_id: cid,
+              sender_id: me(),
+              body: m.body || null,
+              sticker: m.sticker || null,
+              audio_url: m.audio_url || null,
+              audio_ms: m.audio_ms || null,
+              forwarded: true,
+            });
+          });
+        });
+        if (!copies.length) return { skipped: skipped || 1 };
+        return sb().from("messages").insert(copies).then(function (rr) {
+          if (rr && rr.error) throw new Error(rr.error.message);
+          return { skipped: skipped };
+        });
+      });
+  }
+
+  /* --------------------------------------------- one more item in the menu */
+  var lastMid = null;
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".bub[data-mid]") : null;
+    if (b) lastMid = b.dataset.mid;
+  }, true);
+  document.addEventListener("touchstart", function (e) {
+    var t = e.target;
+    var b = t && t.closest ? t.closest(".bub[data-mid]") : null;
+    if (b) lastMid = b.dataset.mid;
+  }, true);
+
+  function addItems() {
+    var sheets = document.querySelectorAll(".ov .sheet");
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      if (sh.querySelector(".lt-sel-item")) continue;
+      var txt = sh.textContent || "";
+      var isMsgMenu = txt.indexOf("تحويل") > -1 || txt.indexOf("Forward") > -1 || txt.indexOf("ilet") > -1;
+      if (!isMsgMenu) continue;
+      var cancel = sh.querySelector(".sheet-b.ghost");
+      var sel = el("button", "sheet-b lt-sel-item", "☑️ " + T().select);
+      sel.type = "button";
+      sel.addEventListener("click", function () {
+        var id = lastMid;
+        var ov = document.querySelector(".ov.on");
+        if (ov) ov.remove();
+        enterSelect(id);
+      });
+      var del = el("button", "sheet-b lt-sel-item", "🗑 " + T().del);
+      del.type = "button";
+      del.addEventListener("click", function () {
+        var id = lastMid;
+        var ov = document.querySelector(".ov.on");
+        if (ov) ov.remove();
+        deleteForMe([id]);
+      });
+      if (cancel && cancel.parentNode === sh) {
+        sh.insertBefore(sel, cancel);
+        sh.insertBefore(del, cancel);
+      } else {
+        sh.appendChild(sel);
+        sh.appendChild(del);
+      }
+    }
+  }
+  try {
+    new MutationObserver(function () { setTimeout(addItems, 30); }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+
+  /* keep hidden messages hidden and the selection bar in place */
+  try {
+    new MutationObserver(function () { applyHidden(); paintSelection(); }).observe(document.getElementById("msgs") || document.body, { childList: true, subtree: true });
+  } catch (e) {}
+
+  var lastConv = null;
+  function watch() {
+    var c = cur();
+    if (!c) { lastConv = null; hidden = null; hiddenFor = null; if (selecting) exitSelect(); return; }
+    if (c.id !== lastConv) {
+      lastConv = c.id;
+      hidden = null;
+      hiddenFor = null;
+      if (selecting) exitSelect();
+      loadHidden();
+    }
+  }
+  var nm = document.getElementById("thName");
+  if (nm) { try { new MutationObserver(watch).observe(nm, { childList: true, characterData: true, subtree: true }); } catch (e) {} }
+  var th = document.getElementById("thread");
+  if (th) { try { new MutationObserver(watch).observe(th, { attributes: true, attributeFilter: ["class"] }); } catch (e) {} }
+  setTimeout(watch, 1000);
+
+  var prevBack = window.__ltBack;
+  window.__ltBack = function () {
+    if (document.getElementById("ltFwd")) { var f = document.getElementById("ltFwd"); f.remove(); return true; }
+    if (selecting) { exitSelect(); return true; }
+    return prevBack ? prevBack() : false;
+  };
 })();
 </script>
 </body>
