@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.72">
+<meta name="app-build" content="4.1.73">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1875,16 +1875,19 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     ar: { title: "معلومات الجروب", members: "الأعضاء", add: "إضافة عضو", owner: "مسؤول", you: "أنت",
           leave: "خروج من الجروب", leaveAsk: "تخرج من الجروب؟", rename: "اسم الجروب", save: "حفظ",
           remove: "شيل", removeAsk: "تشيل العضو ده من الجروب؟", added: "اتضاف", removed: "اتشال",
+          admin: "أدمن", promote: "خليه أدمن", demote: "شيل الأدمن", promoted: "بقى أدمن", demoted: "بقى عضو عادي",
           left: "خرجت من الجروب", saved: "اتحفظ", err: "مش قادر أعمل ده", none: "مفيش حد تقدر تضيفه",
           confirm: "أيوه", cancel: "إلغاء" },
     en: { title: "Group info", members: "Members", add: "Add member", owner: "Admin", you: "You",
           leave: "Leave group", leaveAsk: "Leave this group?", rename: "Group name", save: "Save",
           remove: "Remove", removeAsk: "Remove this member?", added: "Added", removed: "Removed",
+          admin: "Admin", promote: "Make admin", demote: "Remove admin", promoted: "Now an admin", demoted: "No longer admin",
           left: "You left the group", saved: "Saved", err: "Could not do that", none: "Nobody left to add",
           confirm: "Yes", cancel: "Cancel" },
     tr: { title: "Grup bilgisi", members: "Üyeler", add: "Üye ekle", owner: "Yönetici", you: "Sen",
           leave: "Gruptan ayrıl", leaveAsk: "Bu gruptan ayrılsın mı?", rename: "Grup adı", save: "Kaydet",
           remove: "Çıkar", removeAsk: "Bu üye çıkarılsın mı?", added: "Eklendi", removed: "Çıkarıldı",
+          admin: "Yönetici", promote: "Yönetici yap", demote: "Yöneticiliği al", promoted: "Artık yönetici", demoted: "Artık yönetici değil",
           left: "Gruptan ayrıldın", saved: "Kaydedildi", err: "Bu yapılamadı", none: "Eklenecek kimse yok",
           confirm: "Evet", cancel: "Vazgeç" }
   };
@@ -1924,6 +1927,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       "#ltGrp .ltwho{font-size:15px}",
       "#ltGrp .ltowner{font-size:11px;color:#00a884;margin-top:2px}",
       "#ltGrp .ltact{flex:0 0 auto;background:none;border:0;color:#e57;font-size:13px;padding:6px 4px}",
+      "#ltGrp .ltrole{flex:0 0 auto;background:none;border:0;color:#00a884;font-size:13px;padding:6px 4px}",
       "#ltGrp .ltft{padding:8px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto}",
       "#ltGrp .ltbtn{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.14);",
       "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:15px}",
@@ -1962,15 +1966,19 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
     document.body.appendChild(ov);
 
-    var conv = null, members = [], profs = {};
+    var conv = null, members = [], profs = {}, roles = {};
     try {
       var r = await sb().from("conversations").select("id,title,about,photo_url,owner,kind").eq("id", convId).single();
       conv = r.data || null;
-      var rm = await sb().from("conversation_members").select("user_id").eq("conversation_id", convId);
-      members = (rm.data || []).map(function (m) { return m.user_id; });
+      var rm = await sb().from("conversation_members").select("user_id,role").eq("conversation_id", convId);
+      (rm.data || []).forEach(function (m) {
+        members.push(m.user_id);
+        roles[m.user_id] = m.role || "member";
+      });
     } catch (e) { toast(T().err); ov.remove(); return; }
     if (!conv) { ov.remove(); return; }
     var iAmOwner = conv.owner === me();
+    var iAmAdmin = iAmOwner || roles[me()] === "admin";
 
     var nameWrap = el("div", "ltnm");
     var nameIn = document.createElement("input");
@@ -1999,8 +2007,28 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         var mid = el("div", "ltmid");
         mid.appendChild(el("div", "ltwho", (p.nickname || "—") + (uid === me() ? " (" + T().you + ")" : "")));
         if (uid === conv.owner) mid.appendChild(el("div", "ltowner", T().owner));
+        else if (roles[uid] === "admin") mid.appendChild(el("div", "ltowner", T().admin));
         row.appendChild(mid);
-        if (iAmOwner && uid !== me() && uid !== conv.owner) {
+        if (iAmAdmin && uid !== me() && uid !== conv.owner) {
+          var rb = el("button", "ltrole", roles[uid] === "admin" ? T().demote : T().promote);
+          rb.type = "button";
+          rb.addEventListener("click", async function () {
+            rb.disabled = true;
+            var next = roles[uid] === "admin" ? "member" : "admin";
+            try {
+              var rr = await sb().rpc("group_set_role", { p_conv: convId, p_user: uid, p_role: next });
+              if (rr.error) throw new Error(rr.error.message);
+              roles[uid] = next;
+              renderMembers();
+              toast(next === "admin" ? T().promoted : T().demoted);
+            } catch (e) {
+              rb.disabled = false;
+              toast(T().err);
+            }
+          });
+          row.appendChild(rb);
+        }
+        if (iAmAdmin && uid !== me() && uid !== conv.owner) {
           var b = el("button", "ltact", T().remove); b.type = "button";
           b.addEventListener("click", function () {
             ask(ov, T().removeAsk, async function () {
@@ -3080,6 +3108,226 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   } catch (e) {}
   setTimeout(wire, 800);
   setTimeout(wire, 2500);
+})();
+</script>
+<script>
+/* __ltPin 4.1.73 — pin a message inside a chat.
+   The long-press menu gets one more item, and the pinned message rides in a bar
+   under the header (tap it to jump to the message, ✕ unpins).
+   Uses the pinned_at column added to messages and the msg_pin function; both
+   already exist server-side, so nothing here changes the schema. */
+(function () {
+  if (window.__ltPin) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltPin = 1;
+
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function cur() { return B.cur(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var L = {
+    ar: { pin: "تثبيت الرسالة", unpin: "شيل التثبيت", pinned: "رسالة مثبتة", noPin: "مفيش رسالة مثبتة", err: "مش قادر أثبت الرسالة", done: "اتثبتت", undone: "اتشالت" },
+    en: { pin: "Pin message", unpin: "Unpin message", pinned: "Pinned message", noPin: "No pinned message", err: "Could not pin that", done: "Pinned", undone: "Unpinned" },
+    tr: { pin: "Mesajı sabitle", unpin: "Sabitlemeyi kaldır", pinned: "Sabitlenmiş mesaj", noPin: "Sabit mesaj yok", err: "Sabitlenemedi", done: "Sabitlendi", undone: "Kaldırıldı" },
+  };
+  function T() {
+    var l = document.documentElement.lang || "ar";
+    return L[l] || L.ar;
+  }
+  function el(t, c, x) {
+    var d = document.createElement(t);
+    if (c) d.className = c;
+    if (x != null) d.textContent = x;
+    return d;
+  }
+  function snippet(m) {
+    if (!m) return "";
+    if (m.body) return String(m.body);
+    if (m.image_url) return "📷";
+    if (m.video_url) return "🎬";
+    if (m.audio_url) return "🎤";
+    if (m.sticker) return "☺";
+    if (m.file_url) return "📄 " + (m.file_name || "");
+    return "";
+  }
+
+  function css() {
+    if (document.getElementById("lt-pin-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-pin-css";
+    st.textContent = [
+      "#ltPinBar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(12,17,25,.86);",
+      "  border-bottom:1px solid rgba(255,255,255,.10);font-size:13px;color:#e9edf1;flex:0 0 auto}",
+      "html.lt-light #ltPinBar{background:rgba(255,255,255,.92);color:#111b21;border-bottom-color:rgba(0,0,0,.08)}",
+      "#ltPinBar .pb-ic{color:#00a884;font-size:15px;flex:0 0 auto}",
+      "#ltPinBar .pb-mid{flex:1;min-width:0}",
+      "#ltPinBar .pb-t{font-size:11.5px;color:#00a884;font-weight:600}",
+      "#ltPinBar .pb-x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;opacity:.9}",
+      "#ltPinBar .pb-close{background:none;border:0;color:inherit;font-size:17px;opacity:.6;padding:2px 4px;flex:0 0 auto}",
+      "#ltPinBar.hidden{display:none}",
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  var lastMid = null;
+  document.addEventListener(
+    "pointerdown",
+    function (e) {
+      var b = e.target && e.target.closest ? e.target.closest(".bub[data-mid]") : null;
+      if (b) lastMid = b.dataset.mid;
+    },
+    true
+  );
+  document.addEventListener(
+    "touchstart",
+    function (e) {
+      var t = e.target;
+      var b = t && t.closest ? t.closest(".bub[data-mid]") : null;
+      if (b) lastMid = b.dataset.mid;
+    },
+    true
+  );
+
+  /* the pinned bar */
+  function bar() {
+    css();
+    var th = document.getElementById("thread");
+    if (!th) return null;
+    var b = document.getElementById("ltPinBar");
+    if (!b) {
+      b = el("div");
+      b.id = "ltPinBar";
+      b.className = "hidden";
+      var hdr = document.getElementById("thHdr");
+      if (hdr && hdr.parentNode === th) th.insertBefore(b, hdr.nextSibling);
+      else th.insertBefore(b, th.firstChild);
+    }
+    return b;
+  }
+
+  var pinnedId = null;
+
+  function paint(m) {
+    var b = bar();
+    if (!b) return;
+    b.textContent = "";
+    pinnedId = null;
+    if (!m) {
+      b.className = "hidden";
+      return;
+    }
+    pinnedId = m.id;
+    b.className = "";
+    b.appendChild(el("span", "pb-ic", "📌"));
+    var mid = el("div", "pb-mid");
+    mid.appendChild(el("div", "pb-t", T().pinned));
+    mid.appendChild(el("div", "pb-x", snippet(m)));
+    b.appendChild(mid);
+    var x = el("button", "pb-close", "✕");
+    x.type = "button";
+    x.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      setPin(m.id, false);
+    });
+    b.appendChild(x);
+    b.onclick = function () {
+      jump(m.id);
+    };
+  }
+
+  function jump(id) {
+    var n = document.querySelector('.bub[data-mid="' + id + '"]');
+    if (!n) return;
+    try { n.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { n.scrollIntoView(); }
+    n.classList.remove("ltm-flash");
+    void n.offsetWidth;
+    n.classList.add("ltm-flash");
+    setTimeout(function () { n.classList.remove("ltm-flash"); }, 1700);
+  }
+
+  var loadingFor = null;
+  function loadPinned() {
+    var c = cur();
+    if (!c) { paint(null); return; }
+    loadingFor = c.id;
+    sb()
+      .from("messages")
+      .select("id,body,image_url,video_url,file_url,file_name,sticker,audio_url,pinned_at,conversation_id")
+      .eq("conversation_id", c.id)
+      .not("pinned_at", "is", null)
+      .order("pinned_at", { ascending: false })
+      .limit(1)
+      .then(function (r) {
+        if (loadingFor !== c.id) return;
+        if (r && r.error) { paint(null); return; }
+        paint((r && r.data && r.data[0]) || null);
+      })
+      .catch(function () { paint(null); });
+  }
+  window.__ltPinned = loadPinned;
+
+  function setPin(mid, on) {
+    if (!mid) return;
+    sb()
+      .rpc("msg_pin", { p_msg: mid, p_pin: !!on })
+      .then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        toast(on ? T().done : T().undone);
+        setTimeout(loadPinned, 250);
+      })
+      .catch(function () { toast(T().err); });
+  }
+
+  /* one more item in the long-press menu */
+  function addPinItem() {
+    var sheets = document.querySelectorAll(".ov .sheet");
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      if (sh.querySelector(".lt-pin-item")) continue;
+      var txt = sh.textContent || "";
+      var isMsgMenu = txt.indexOf("تحويل") > -1 || txt.indexOf("Forward") > -1 || txt.indexOf("ilet") > -1;
+      if (!isMsgMenu) continue;
+      var cancel = sh.querySelector(".sheet-b.ghost");
+      var isPinned = pinnedId && pinnedId === lastMid;
+      var b = el("button", "sheet-b lt-pin-item", "📌 " + (isPinned ? T().unpin : T().pin));
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var id = lastMid;
+        try { sh.remove(); } catch (e) {}
+        var ov = document.querySelector(".ov.on");
+        if (ov) ov.remove();
+        setPin(id, !(pinnedId && pinnedId === id));
+      });
+      if (cancel && cancel.parentNode === sh) sh.insertBefore(b, cancel);
+      else sh.appendChild(b);
+    }
+  }
+  try {
+    new MutationObserver(function () { setTimeout(addPinItem, 30); }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+
+  /* refresh when a chat opens */
+  var lastConv = null;
+  function watch() {
+    var c = cur();
+    if (!c) { if (lastConv) { lastConv = null; paint(null); } return; }
+    if (c.id !== lastConv) {
+      lastConv = c.id;
+      paint(null);
+      setTimeout(loadPinned, 350);
+    }
+  }
+  var nm = document.getElementById("thName");
+  if (nm) {
+    try { new MutationObserver(watch).observe(nm, { childList: true, characterData: true, subtree: true }); } catch (e) {}
+  }
+  var th = document.getElementById("thread");
+  if (th) {
+    try { new MutationObserver(watch).observe(th, { attributes: true, attributeFilter: ["class"] }); } catch (e) {}
+  }
+  setTimeout(watch, 900);
 })();
 </script>
 </body>
