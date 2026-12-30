@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.75">
+<meta name="app-build" content="4.1.76">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -3859,6 +3859,247 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   window.__ltBack = function () {
     if (document.getElementById("ltFwd")) { var f = document.getElementById("ltFwd"); f.remove(); return true; }
     if (selecting) { exitSelect(); return true; }
+    return prevBack ? prevBack() : false;
+  };
+})();
+</script>
+<script>
+/* __ltMedia 4.1.76 — photos and videos of a chat in one grid, simple text
+   formatting (*bold*, _italic_, ~strike~), and links that look and act like
+   links. Pure client side: reads the messages already in the chat. */
+(function () {
+  if (window.__ltMedia) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltMedia = 1;
+
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function cur() { return B.cur(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var L = {
+    ar: { title: "الصور والفيديوهات", empty: "مفيش صور ولا فيديوهات في المحادثة دي", load: "مش قادر أجيب الصور", open: "عرض الكل" },
+    en: { title: "Photos and videos", empty: "No photos or videos in this chat", load: "Could not load the media", open: "See all" },
+    tr: { title: "Fotoğraflar ve videolar", empty: "Bu sohbette fotoğraf veya video yok", load: "Medya yüklenemedi", open: "Tümünü gör" },
+  };
+  function T() {
+    var l = document.documentElement.lang || "ar";
+    return L[l] || L.ar;
+  }
+  function el(t, c, x) {
+    var d = document.createElement(t);
+    if (c) d.className = c;
+    if (x != null) d.textContent = x;
+    return d;
+  }
+
+  function css() {
+    if (document.getElementById("lt-media-css")) return;
+    var st = document.createElement("style");
+    st.id = "lt-media-css";
+    st.textContent = [
+      "#ltGal{position:fixed;inset:0;z-index:9770;background:#0b141a;color:#e9edf1;display:flex;flex-direction:column;direction:rtl}",
+      "html.lt-light #ltGal{background:#f7f9fb;color:#111b21}",
+      "#ltGal .hd{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;",
+      "  font-size:17px;font-weight:600;flex:0 0 auto;border-bottom:1px solid rgba(255,255,255,.10)}",
+      "#ltGal .hd button{background:none;border:0;color:inherit;font-size:24px;line-height:1;padding:2px 8px}",
+      "#ltGal .grid{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(3,1fr);",
+      "  gap:3px;padding:3px calc(3px + env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom))}",
+      "#ltGal .cell{position:relative;aspect-ratio:1;background:#1d2735;border-radius:6px;overflow:hidden}",
+      "#ltGal .cell img{width:100%;height:100%;object-fit:cover;display:block}",
+      "#ltGal .cell .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:#8aa}",
+      "#ltGal .emp{grid-column:1/-1;padding:40px 20px;text-align:center;color:#8696a0;font-size:15px}",
+      "#ltGalView{position:fixed;inset:0;z-index:9780;background:#000;display:flex;align-items:center;justify-content:center}",
+      "#ltGalView img{max-width:100%;max-height:100%;object-fit:contain}",
+      "#ltGalView button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);inset-inline-start:14px;",
+      "  background:rgba(0,0,0,.45);border:0;color:#fff;font-size:22px;border-radius:50%;width:38px;height:38px}",
+      ".lt-link{color:#5ac8fa;text-decoration:underline;word-break:break-all}",
+      "html.lt-light .lt-link{color:#0b6bcb}",
+      ".bub b{font-weight:800}.bub i{font-style:italic}.bub s{opacity:.75}",
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  /* ------------------------------------------------------- media gallery */
+  function openGallery() {
+    css();
+    var c = cur();
+    if (!c) return;
+    var old = document.getElementById("ltGal");
+    if (old) old.remove();
+    var ov = el("div");
+    ov.id = "ltGal";
+    var hd = el("div", "hd");
+    var back = el("button", null, "‹");
+    back.type = "button";
+    back.addEventListener("click", function () { ov.remove(); });
+    hd.appendChild(back);
+    hd.appendChild(el("span", null, T().title));
+    var grid = el("div", "grid");
+    grid.appendChild(el("div", "emp", "…"));
+    ov.appendChild(hd);
+    ov.appendChild(grid);
+    document.body.appendChild(ov);
+
+    sb()
+      .from("messages")
+      .select("id,image_url,video_url,created_at")
+      .eq("conversation_id", c.id)
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        var rows = ((r && r.data) || []).filter(function (m) { return m.image_url || m.video_url; });
+        grid.textContent = "";
+        if (!rows.length) { grid.appendChild(el("div", "emp", T().empty)); return; }
+        rows.forEach(function (m) {
+          var cell = el("div", "cell");
+          grid.appendChild(cell);
+          var ref = String(m.image_url || m.video_url || "");
+          if (m.video_url && !m.image_url) {
+            cell.appendChild(el("div", "pl", "🎬"));
+            cell.addEventListener("click", function () { if (m.video_url.indexOf("cm:") !== 0) window.open(m.video_url); });
+            return;
+          }
+          if (ref.indexOf("cm:") !== 0) {
+            var im0 = document.createElement("img");
+            im0.src = ref;
+            cell.appendChild(im0);
+            return;
+          }
+          cell.appendChild(el("div", "pl", "…"));
+          sb()
+            .storage.from("chatmedia")
+            .createSignedUrl(ref.slice(3), 3600)
+            .then(function (s) {
+              if (!s || s.error || !s.data) { cell.textContent = "✕"; return; }
+              cell.textContent = "";
+              var img = document.createElement("img");
+              img.src = s.data.signedUrl;
+              img.alt = "";
+              cell.appendChild(img);
+              cell.addEventListener("click", function () { view(s.data.signedUrl); });
+            })
+            .catch(function () { cell.textContent = "✕"; });
+        });
+      })
+      .catch(function () {
+        grid.textContent = "";
+        grid.appendChild(el("div", "emp", T().load));
+      });
+  }
+  window.__ltGallery = openGallery;
+
+  function view(src) {
+    var ov = el("div");
+    ov.id = "ltGalView";
+    var img = document.createElement("img");
+    img.src = src;
+    var x = el("button", null, "✕");
+    x.type = "button";
+    x.addEventListener("click", function () { ov.remove(); });
+    ov.appendChild(img);
+    ov.appendChild(x);
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  }
+
+  /* --------------------------------------------- formatting and links */
+  var URLRE = /(https?:\/\/[^\s<>"]+)/i;
+  var MARKRE = /(\*[^*\n]{1,200}\*|_[^_\n]{1,200}_|~[^~\n]{1,200}~)/;
+
+  function decorateBubble(bub) {
+    if (!bub || bub.dataset.ltFmt === "1") return;
+    var nodes = [];
+    var walker = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        while (p && p !== bub) {
+          var cls = p.className || "";
+          if (typeof cls === "string" && /(^|\s)(meta|rx|info|fwd|ed|t)(\s|$)/.test(cls)) return NodeFilter.FILTER_REJECT;
+          p = p.parentElement;
+        }
+        return n.nodeValue && n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (n) {
+      var txt = n.nodeValue;
+      if (!URLRE.test(txt) && !MARKRE.test(txt)) return;
+      var frag = document.createDocumentFragment();
+      var rest = txt;
+      while (rest.length) {
+        var mUrl = rest.match(URLRE);
+        var mMark = rest.match(MARKRE);
+        var m = null;
+        if (mUrl && mMark) m = mUrl.index <= mMark.index ? mUrl : mMark;
+        else m = mUrl || mMark;
+        if (!m) { frag.appendChild(document.createTextNode(rest)); break; }
+        if (m.index > 0) frag.appendChild(document.createTextNode(rest.slice(0, m.index)));
+        var tok = m[0];
+        if (m === mUrl) {
+          var a = document.createElement("a");
+          a.className = "lt-link";
+          a.href = tok;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = tok.replace(/^https?:\/\//i, "").slice(0, 42);
+          a.addEventListener("click", function (e) { e.stopPropagation(); });
+          frag.appendChild(a);
+        } else {
+          var tag = tok[0] === "*" ? "b" : tok[0] === "_" ? "i" : "s";
+          var inner = document.createElement(tag);
+          inner.textContent = tok.slice(1, -1);
+          frag.appendChild(inner);
+        }
+        rest = rest.slice(m.index + tok.length);
+      }
+      try { n.parentNode.replaceChild(frag, n); } catch (e) {}
+    });
+    bub.dataset.ltFmt = "1";
+  }
+
+  function decorateAll() {
+    var bubs = document.querySelectorAll("#msgs .bub[data-mid]");
+    for (var i = 0; i < bubs.length; i++) decorateBubble(bubs[i]);
+  }
+  try {
+    new MutationObserver(function () { setTimeout(decorateAll, 40); }).observe(document.getElementById("msgs") || document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  setTimeout(decorateAll, 1200);
+
+  /* ------------------------------------------- one more item in the menu */
+  function addGalleryItem() {
+    var sheets = document.querySelectorAll(".ov .sheet");
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      if (sh.querySelector(".lt-gal-item")) continue;
+      var txt = sh.textContent || "";
+      var isThreadMenu = txt.indexOf("الرسائل المميزة") > -1 || txt.indexOf("Starred messages") > -1 || txt.indexOf("Yıldızlı") > -1;
+      if (!isThreadMenu) continue;
+      var cancel = sh.querySelector(".sheet-b.ghost");
+      var b = el("button", "sheet-b lt-gal-item", "🖼 " + T().title);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var ov = document.querySelector(".ov.on");
+        if (ov) ov.remove();
+        openGallery();
+      });
+      if (cancel && cancel.parentNode === sh) sh.insertBefore(b, cancel);
+      else sh.appendChild(b);
+    }
+  }
+  try {
+    new MutationObserver(function () { setTimeout(addGalleryItem, 30); }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+
+  var prevBack = window.__ltBack;
+  window.__ltBack = function () {
+    var v = document.getElementById("ltGalView");
+    if (v) { v.remove(); return true; }
+    var g = document.getElementById("ltGal");
+    if (g) { g.remove(); return true; }
     return prevBack ? prevBack() : false;
   };
 })();
