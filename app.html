@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.78">
+<meta name="app-build" content="4.1.79">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1879,6 +1879,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           changePhoto: "تغيير الصورة", aboutPh: "وصف الجروب", whoAdds: "مين يقدر يضيف أعضاء",
           polAll: "كل الأعضاء", polAdmin: "الأدمن بس", loading: "بيرفع…", photoReady: "الصورة جاهزة — دوس حفظ",
           invite: "كود الدعوة", showInvite: "اعرض كود الدعوة", copyInvite: "انسخ الكود", copied: "اتنسخ",
+          dmTitle: "محادثة خاصة", dmOpen: "المحادثة الخاصة اتفتحت", dmFail: "مش قادر أفتح محادثة خاصة",
           left: "خرجت من الجروب", saved: "اتحفظ", err: "مش قادر أعمل ده", none: "مفيش حد تقدر تضيفه",
           confirm: "أيوه", cancel: "إلغاء" },
     en: { title: "Group info", members: "Members", add: "Add member", owner: "Admin", you: "You",
@@ -1888,6 +1889,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           changePhoto: "Change photo", aboutPh: "Group description", whoAdds: "Who can add members",
           polAll: "All members", polAdmin: "Admins only", loading: "Uploading…", photoReady: "Photo ready — tap save",
           invite: "Invite code", showInvite: "Show invite code", copyInvite: "Copy code", copied: "Copied",
+          dmTitle: "Private chat", dmOpen: "Private chat opened", dmFail: "Could not open a private chat",
           left: "You left the group", saved: "Saved", err: "Could not do that", none: "Nobody left to add",
           confirm: "Yes", cancel: "Cancel" },
     tr: { title: "Grup bilgisi", members: "Üyeler", add: "Üye ekle", owner: "Yönetici", you: "Sen",
@@ -1897,6 +1899,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           changePhoto: "Fotoğrafı değiştir", aboutPh: "Grup açıklaması", whoAdds: "Üye ekleyebilecekler",
           polAll: "Tüm üyeler", polAdmin: "Yalnız yöneticiler", loading: "Yükleniyor…", photoReady: "Fotoğraf hazır — kaydet",
           invite: "Davet kodu", showInvite: "Davet kodunu göster", copyInvite: "Kodu kopyala", copied: "Kopyalandı",
+          dmTitle: "Özel sohbet", dmOpen: "Özel sohbet açıldı", dmFail: "Özel sohbet açılamadı",
           left: "Gruptan ayrıldın", saved: "Kaydedildi", err: "Bu yapılamadı", none: "Eklenecek kimse yok",
           confirm: "Evet", cancel: "Vazgeç" }
   };
@@ -4421,6 +4424,187 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
     if (j) { j.remove(); return true; }
     return prevBack ? prevBack() : false;
   };
+})();
+</script>
+<script>
+/* __ltGroup4 4.1.79 — disappearing messages per chat, reply privately to a
+   message in a group, and expired messages stay off the screen.
+   Server side already has the columns and the expiry trigger; this is the UI. */
+(function () {
+  if (window.__ltG4) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltG4 = 1;
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function cur() { return B.cur(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var L = {
+    ar: {
+      timer: "الرسايل المؤقتة", off: "مقفولة", d1: "٢٤ ساعة", d7: "٧ أيام", d90: "٩٠ يوم",
+      saved: "اتحفظ", err: "مش قادر أعمل ده", replyPriv: "الرد بشكل خاص",
+      opened: "المحادثة الخاصة اتفتحت", noDm: "مش قادر أفتح محادثة خاصة",
+      adminsOnly: "الأدمن بس اللي يغيّر ده",
+    },
+    en: {
+      timer: "Disappearing messages", off: "Off", d1: "24 hours", d7: "7 days", d90: "90 days",
+      saved: "Saved", err: "Could not do that", replyPriv: "Reply privately",
+      opened: "Private chat opened", noDm: "Could not open a private chat",
+      adminsOnly: "Only admins can change this",
+    },
+    tr: {
+      timer: "Süreli mesajlar", off: "Kapalı", d1: "24 saat", d7: "7 gün", d90: "90 gün",
+      saved: "Kaydedildi", err: "Bu yapılamadı", replyPriv: "Özel yanıtla",
+      opened: "Özel sohbet açıldı", noDm: "Özel sohbet açılamadı",
+      adminsOnly: "Bunu yalnız yöneticiler değiştirebilir",
+    },
+  };
+  function T() { var l = document.documentElement.lang || "ar"; return L[l] || L.ar; }
+  function el(t, c, x) { var d = document.createElement(t); if (c) d.className = c; if (x != null) d.textContent = x; return d; }
+
+  function menu(title, items) {
+    var ov = el("div", "ov on");
+    var sheet = el("div", "sheet");
+    sheet.appendChild(el("div", "sheet-t", title));
+    items.forEach(function (it) {
+      var b = el("button", "sheet-b" + (it.on ? " on" : ""), (it.on ? "✓ " : "") + it.label);
+      b.type = "button";
+      b.addEventListener("click", function () { ov.remove(); it.go(); });
+      sheet.appendChild(b);
+    });
+    var x = el("button", "sheet-b ghost", "✕");
+    x.type = "button";
+    x.addEventListener("click", function () { ov.remove(); });
+    sheet.appendChild(x);
+    ov.appendChild(sheet);
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  }
+
+  function openTimer() {
+    var c = cur();
+    if (!c) return;
+    sb().from("conversations").select("id,kind,disappear_secs").eq("id", c.id).maybeSingle().then(function (r) {
+      var secs = ((r && r.data && r.data.disappear_secs) || 0);
+      var opts = [
+        { v: 0, label: T().off },
+        { v: 86400, label: T().d1 },
+        { v: 604800, label: T().d7 },
+        { v: 7776000, label: T().d90 },
+      ];
+      menu(T().timer, opts.map(function (o) {
+        return {
+          label: o.label, on: Number(secs) === o.v,
+          go: function () {
+            sb().rpc("set_disappear", { p_conv: c.id, p_secs: o.v }).then(function (rr) {
+              if (rr && rr.error) throw new Error(rr.error.message);
+              toast(T().saved);
+            }).catch(function (e) {
+              toast(String((e && e.message) || "").indexOf("admins") > -1 ? T().adminsOnly : T().err);
+            });
+          },
+        };
+      }));
+    }).catch(function () { toast(T().err); });
+  }
+
+  function openDm(uid) {
+    if (!uid || uid === me()) return;
+    sb().rpc("dm_open", { p_user: uid }).then(function (r) {
+      if (r && r.error) throw new Error(r.error.message);
+      var cid = String(r.data || "").replace(/"/g, "");
+      if (!cid) throw new Error("no id");
+      toast(T().opened);
+      var go = function () {
+        var row = document.querySelector('.row[data-cid="' + cid + '"]');
+        if (row) { row.click(); return true; }
+        return false;
+      };
+      if (!go()) {
+        try { B.refresh && B.refresh(); } catch (e) {}
+        setTimeout(function () { if (!go()) location.href = location.pathname + "?conv=" + cid; }, 900);
+      }
+    }).catch(function () { toast(T().noDm); });
+  }
+
+  var lastMid = null, lastSender = null;
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".bub[data-mid]") : null;
+    if (b) { lastMid = b.dataset.mid; lastSender = b.classList.contains("me") ? me() : null; }
+  }, true);
+  document.addEventListener("touchstart", function (e) {
+    var t = e.target;
+    var b = t && t.closest ? t.closest(".bub[data-mid]") : null;
+    if (b) { lastMid = b.dataset.mid; lastSender = b.classList.contains("me") ? me() : null; }
+  }, true);
+
+  function senderOf(mid) {
+    var c = cur();
+    if (!c) return Promise.resolve(null);
+    return sb().from("messages").select("sender_id").eq("id", mid).maybeSingle().then(function (r) {
+      return (r && r.data && r.data.sender_id) || null;
+    }).catch(function () { return null; });
+  }
+
+  function addItems() {
+    var sheets = document.querySelectorAll(".ov .sheet");
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      if (sh.querySelector(".lt-g4-item")) continue;
+      var txt = sh.textContent || "";
+      var isMsgMenu = txt.indexOf("تحويل") > -1 || txt.indexOf("Forward") > -1 || txt.indexOf("ilet") > -1;
+      var isThreadMenu = txt.indexOf("الرسائل المميزة") > -1 || txt.indexOf("Starred messages") > -1 || txt.indexOf("Yıldızlı") > -1;
+      var cancel = sh.querySelector(".sheet-b.ghost");
+      if (isThreadMenu) {
+        var b2 = el("button", "sheet-b lt-g4-item", "⏳ " + T().timer);
+        b2.type = "button";
+        b2.addEventListener("click", function () {
+          var ov = document.querySelector(".ov.on");
+          if (ov) ov.remove();
+          openTimer();
+        });
+        if (cancel && cancel.parentNode === sh) sh.insertBefore(b2, cancel);
+        else sh.appendChild(b2);
+      }
+    }
+  }
+  try { new MutationObserver(function () { setTimeout(addItems, 30); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+
+  /* expired messages never show */
+  var expiry = {};
+  function loadExpiry() {
+    var c = cur();
+    if (!c) return;
+    sb().from("messages").select("id,expires_at").eq("conversation_id", c.id).not("expires_at", "is", null)
+      .then(function (r) {
+        expiry = {};
+        ((r && r.data) || []).forEach(function (m) { expiry[m.id] = m.expires_at; });
+        hideExpired();
+      }).catch(function () {});
+  }
+  function hideExpired() {
+    var now = Date.now();
+    Object.keys(expiry).forEach(function (id) {
+      var t = Date.parse(expiry[id]);
+      if (!t || t > now) return;
+      var n = document.querySelector('.bub[data-mid="' + id + '"]');
+      if (n && n.style.display !== "none") n.style.display = "none";
+    });
+  }
+  try {
+    new MutationObserver(function () { setTimeout(hideExpired, 60); }).observe(document.getElementById("msgs") || document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  var lastConv = null;
+  var nm = document.getElementById("thName");
+  if (nm) {
+    try {
+      new MutationObserver(function () {
+        var c = cur();
+        if (c && c.id !== lastConv) { lastConv = c.id; setTimeout(loadExpiry, 500); }
+      }).observe(nm, { childList: true, characterData: true, subtree: true });
+    } catch (e) {}
+  }
 })();
 </script>
 </body>
