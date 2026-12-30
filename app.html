@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.76">
+<meta name="app-build" content="4.1.77">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1876,18 +1876,24 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           leave: "خروج من الجروب", leaveAsk: "تخرج من الجروب؟", rename: "اسم الجروب", save: "حفظ",
           remove: "شيل", removeAsk: "تشيل العضو ده من الجروب؟", added: "اتضاف", removed: "اتشال",
           admin: "أدمن", promote: "خليه أدمن", demote: "شيل الأدمن", promoted: "بقى أدمن", demoted: "بقى عضو عادي",
+          changePhoto: "تغيير الصورة", aboutPh: "وصف الجروب", whoAdds: "مين يقدر يضيف أعضاء",
+          polAll: "كل الأعضاء", polAdmin: "الأدمن بس", loading: "بيرفع…", photoReady: "الصورة جاهزة — دوس حفظ",
           left: "خرجت من الجروب", saved: "اتحفظ", err: "مش قادر أعمل ده", none: "مفيش حد تقدر تضيفه",
           confirm: "أيوه", cancel: "إلغاء" },
     en: { title: "Group info", members: "Members", add: "Add member", owner: "Admin", you: "You",
           leave: "Leave group", leaveAsk: "Leave this group?", rename: "Group name", save: "Save",
           remove: "Remove", removeAsk: "Remove this member?", added: "Added", removed: "Removed",
           admin: "Admin", promote: "Make admin", demote: "Remove admin", promoted: "Now an admin", demoted: "No longer admin",
+          changePhoto: "Change photo", aboutPh: "Group description", whoAdds: "Who can add members",
+          polAll: "All members", polAdmin: "Admins only", loading: "Uploading…", photoReady: "Photo ready — tap save",
           left: "You left the group", saved: "Saved", err: "Could not do that", none: "Nobody left to add",
           confirm: "Yes", cancel: "Cancel" },
     tr: { title: "Grup bilgisi", members: "Üyeler", add: "Üye ekle", owner: "Yönetici", you: "Sen",
           leave: "Gruptan ayrıl", leaveAsk: "Bu gruptan ayrılsın mı?", rename: "Grup adı", save: "Kaydet",
           remove: "Çıkar", removeAsk: "Bu üye çıkarılsın mı?", added: "Eklendi", removed: "Çıkarıldı",
           admin: "Yönetici", promote: "Yönetici yap", demote: "Yöneticiliği al", promoted: "Artık yönetici", demoted: "Artık yönetici değil",
+          changePhoto: "Fotoğrafı değiştir", aboutPh: "Grup açıklaması", whoAdds: "Üye ekleyebilecekler",
+          polAll: "Tüm üyeler", polAdmin: "Yalnız yöneticiler", loading: "Yükleniyor…", photoReady: "Fotoğraf hazır — kaydet",
           left: "Gruptan ayrıldın", saved: "Kaydedildi", err: "Bu yapılamadı", none: "Eklenecek kimse yok",
           confirm: "Evet", cancel: "Vazgeç" }
   };
@@ -1928,6 +1934,18 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       "#ltGrp .ltowner{font-size:11px;color:#00a884;margin-top:2px}",
       "#ltGrp .ltact{flex:0 0 auto;background:none;border:0;color:#e57;font-size:13px;padding:6px 4px}",
       "#ltGrp .ltrole{flex:0 0 auto;background:none;border:0;color:#00a884;font-size:13px;padding:6px 4px}",
+      "#ltGrp .ltphoto{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 16px 12px;flex:0 0 auto}",
+      "#ltGrp .ltpav{width:92px;height:92px;border-radius:50%;background:#24344a;display:flex;align-items:center;",
+      "  justify-content:center;font-size:38px;overflow:hidden}",
+      "#ltGrp .ltpav img{width:100%;height:100%;object-fit:cover}",
+      "#ltGrp .ltcam{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:inherit;",
+      "  font-family:inherit;font-size:13px;padding:7px 12px;border-radius:12px}",
+      "#ltGrp .ltpol{padding:2px 16px 10px;flex:0 0 auto}",
+      "#ltGrp .ltpolrow{display:flex;gap:8px;margin-top:6px}",
+      "#ltGrp .ltpolbtn{flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.14);",
+      "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:14px}",
+      "#ltGrp .ltpolbtn.on{background:rgba(0,168,132,.22);border-color:#00a884;color:#00c39a;font-weight:700}",
+      "#ltGrp .ltpolbtn:disabled{opacity:.55}",
       "#ltGrp .ltft{padding:8px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto}",
       "#ltGrp .ltbtn{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.14);",
       "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:15px}",
@@ -1980,6 +1998,57 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     var iAmOwner = conv.owner === me();
     var iAmAdmin = iAmOwner || roles[me()] === "admin";
 
+    var editPhoto = conv.photo_url || null;
+    var editAbout = conv.about || "";
+    var editPolicy = conv.add_policy === "admin" ? "admin" : "all";
+
+    var photoWrap = el("div", "ltphoto");
+    var pav = el("div", "ltpav");
+    function paintPhoto() {
+      pav.textContent = "";
+      if (editPhoto && String(editPhoto).indexOf("cm:") === 0) {
+        sb().storage.from("chatmedia").createSignedUrl(String(editPhoto).slice(3), 3600).then(function (r) {
+          if (!r || r.error || !r.data) return;
+          var im = document.createElement("img");
+          im.src = r.data.signedUrl;
+          pav.textContent = "";
+          pav.appendChild(im);
+        }).catch(function () {});
+      } else if (editPhoto) {
+        var im2 = document.createElement("img");
+        im2.src = editPhoto;
+        pav.appendChild(im2);
+      } else {
+        pav.textContent = (conv.title || "?").slice(0, 1);
+      }
+    }
+    paintPhoto();
+    if (iAmOwner) {
+      var cam = el("button", "ltcam", T().changePhoto);
+      cam.type = "button";
+      cam.addEventListener("click", function () {
+        var inp = document.createElement("input");
+        inp.type = "file";
+        inp.accept = "image/*";
+        inp.addEventListener("change", function () {
+          var f = inp.files && inp.files[0];
+          if (!f) return;
+          toast(T().loading);
+          var path = convId + "/" + me() + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-group.jpg";
+          sb().storage.from("chatmedia").upload(path, f, { upsert: false }).then(function (r) {
+            if (r && r.error) throw new Error(r.error.message);
+            editPhoto = "cm:" + path;
+            paintPhoto();
+            toast(T().photoReady);
+          }).catch(function () { toast(T().err); });
+        });
+        inp.click();
+      });
+      photoWrap.appendChild(cam);
+    }
+    photoWrap.appendChild(pav);
+    box.appendChild(photoWrap);
+
     var nameWrap = el("div", "ltnm");
     var nameIn = document.createElement("input");
     nameIn.value = conv.title || "";
@@ -1987,6 +2056,33 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     nameIn.readOnly = !iAmOwner;
     nameWrap.appendChild(nameIn);
     box.appendChild(nameWrap);
+
+    var aboutWrap = el("div", "ltnm");
+    var aboutIn = document.createElement("input");
+    aboutIn.value = editAbout;
+    aboutIn.maxLength = 200;
+    aboutIn.placeholder = T().aboutPh;
+    aboutIn.readOnly = !iAmOwner;
+    aboutWrap.appendChild(aboutIn);
+    box.appendChild(aboutWrap);
+
+    var polWrap = el("div", "ltpol");
+    var polLbl = el("div", "ltsec", T().whoAdds);
+    polWrap.appendChild(polLbl);
+    var polRow = el("div", "ltpolrow");
+    [["all", T().polAll], ["admin", T().polAdmin]].forEach(function (pairv) {
+      var pb = el("button", "ltpolbtn" + (editPolicy === pairv[0] ? " on" : ""), pairv[1]);
+      pb.type = "button";
+      if (!iAmOwner) pb.disabled = true;
+      pb.addEventListener("click", function () {
+        editPolicy = pairv[0];
+        [].forEach.call(polRow.children, function (c) { c.classList.remove("on"); });
+        pb.classList.add("on");
+      });
+      polRow.appendChild(pb);
+    });
+    polWrap.appendChild(polRow);
+    box.appendChild(polWrap);
 
     box.appendChild(el("div", "ltsec", T().members + " · " + members.length));
     var lst = el("div", "ltlst");
@@ -2099,9 +2195,14 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         if (t.length < 2) return;
         save.disabled = true;
         try {
-          var rr = await sb().rpc("group_update", { p_conv: convId, p_title: t, p_about: conv.about, p_photo: conv.photo_url, p_policy: null });
+          var rr = await sb().rpc("group_update", {
+            p_conv: convId, p_title: t, p_about: aboutIn.value,
+            p_photo: editPhoto, p_policy: editPolicy
+          });
           if (rr.error) throw new Error(rr.error.message);
+          conv.about = aboutIn.value; conv.photo_url = editPhoto; conv.add_policy = editPolicy;
           toast(T().saved);
+          try { if (window.__ltGroupPhoto) window.__ltGroupPhoto(convId, editPhoto); } catch (e) {}
         } catch (e) { toast(T().err); }
         save.disabled = false;
       });
@@ -4102,6 +4203,93 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
     if (g) { g.remove(); return true; }
     return prevBack ? prevBack() : false;
   };
+})();
+</script>
+<script>
+/* __ltGroupPhoto 4.1.77 — show a group's photo wherever the group appears
+   (chat list row and chat header). Reads conversations.photo_url, which the
+   app already stores but never drew. */
+(function () {
+  if (window.__ltGPhoto) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltGPhoto = 1;
+  function sb() { return B.sb(); }
+  var photos = {};   /* cid -> data URL / signed url */
+  var pending = {};
+
+  function resolve(ref, cb) {
+    if (!ref) return cb(null);
+    if (String(ref).indexOf("cm:") !== 0) return cb(ref);
+    sb().storage.from("chatmedia").createSignedUrl(String(ref).slice(3), 7200).then(function (r) {
+      cb(r && r.data && r.data.signedUrl ? r.data.signedUrl : null);
+    }).catch(function () { cb(null); });
+  }
+
+  function load() {
+    sb().from("conversations").select("id,photo_url,kind").eq("kind", "group").not("photo_url", "is", null)
+      .then(function (r) {
+        var rows = (r && r.data) || [];
+        var left = rows.length;
+        if (!left) return;
+        rows.forEach(function (c) {
+          resolve(c.photo_url, function (url) {
+            if (url) photos[c.id] = url;
+            if (--left === 0) paint();
+          });
+        });
+      }).catch(function () {});
+  }
+
+  function paint() {
+    var rows = document.querySelectorAll("#list .row[data-cid]");
+    for (var i = 0; i < rows.length; i++) {
+      var cid = rows[i].dataset.cid;
+      if (!photos[cid]) continue;
+      var av = rows[i].querySelector(".av");
+      if (!av || av.querySelector("img")) continue;
+      av.textContent = "";
+      var im = document.createElement("img");
+      im.className = "av-img";
+      im.src = photos[cid];
+      av.appendChild(im);
+    }
+    var c = B.cur && B.cur();
+    if (c && c.kind === "group" && photos[c.id]) {
+      var th = document.getElementById("thAv");
+      if (th && !th.querySelector("img")) {
+        th.textContent = "";
+        var im2 = document.createElement("img");
+        im2.className = "av-img";
+        im2.src = photos[c.id];
+        th.appendChild(im2);
+      }
+    }
+  }
+
+  window.__ltGroupPhoto = function (cid, ref) {
+    resolve(ref, function (url) {
+      if (url) photos[cid] = url;
+      else delete photos[cid];
+      var rows = document.querySelectorAll('#list .row[data-cid="' + cid + '"] .av img');
+      for (var i = 0; i < rows.length; i++) rows[i].remove();
+      var th = document.getElementById("thAv");
+      if (th && B.cur && B.cur().id === cid) {
+        var im = th.querySelector("img");
+        if (im) im.remove();
+      }
+      paint();
+    });
+  };
+
+  try {
+    new MutationObserver(function () {
+      if (pending.t) return;
+      pending.t = setTimeout(function () { pending.t = null; paint(); }, 150);
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  setTimeout(load, 1500);
+  setTimeout(paint, 2600);
 })();
 </script>
 </body>
