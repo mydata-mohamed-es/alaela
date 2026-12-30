@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.77">
+<meta name="app-build" content="4.1.78">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -1878,6 +1878,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           admin: "أدمن", promote: "خليه أدمن", demote: "شيل الأدمن", promoted: "بقى أدمن", demoted: "بقى عضو عادي",
           changePhoto: "تغيير الصورة", aboutPh: "وصف الجروب", whoAdds: "مين يقدر يضيف أعضاء",
           polAll: "كل الأعضاء", polAdmin: "الأدمن بس", loading: "بيرفع…", photoReady: "الصورة جاهزة — دوس حفظ",
+          invite: "كود الدعوة", showInvite: "اعرض كود الدعوة", copyInvite: "انسخ الكود", copied: "اتنسخ",
           left: "خرجت من الجروب", saved: "اتحفظ", err: "مش قادر أعمل ده", none: "مفيش حد تقدر تضيفه",
           confirm: "أيوه", cancel: "إلغاء" },
     en: { title: "Group info", members: "Members", add: "Add member", owner: "Admin", you: "You",
@@ -1886,6 +1887,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           admin: "Admin", promote: "Make admin", demote: "Remove admin", promoted: "Now an admin", demoted: "No longer admin",
           changePhoto: "Change photo", aboutPh: "Group description", whoAdds: "Who can add members",
           polAll: "All members", polAdmin: "Admins only", loading: "Uploading…", photoReady: "Photo ready — tap save",
+          invite: "Invite code", showInvite: "Show invite code", copyInvite: "Copy code", copied: "Copied",
           left: "You left the group", saved: "Saved", err: "Could not do that", none: "Nobody left to add",
           confirm: "Yes", cancel: "Cancel" },
     tr: { title: "Grup bilgisi", members: "Üyeler", add: "Üye ekle", owner: "Yönetici", you: "Sen",
@@ -1894,6 +1896,7 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
           admin: "Yönetici", promote: "Yönetici yap", demote: "Yöneticiliği al", promoted: "Artık yönetici", demoted: "Artık yönetici değil",
           changePhoto: "Fotoğrafı değiştir", aboutPh: "Grup açıklaması", whoAdds: "Üye ekleyebilecekler",
           polAll: "Tüm üyeler", polAdmin: "Yalnız yöneticiler", loading: "Yükleniyor…", photoReady: "Fotoğraf hazır — kaydet",
+          invite: "Davet kodu", showInvite: "Davet kodunu göster", copyInvite: "Kodu kopyala", copied: "Kopyalandı",
           left: "Gruptan ayrıldın", saved: "Kaydedildi", err: "Bu yapılamadı", none: "Eklenecek kimse yok",
           confirm: "Evet", cancel: "Vazgeç" }
   };
@@ -1946,6 +1949,8 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
       "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:14px}",
       "#ltGrp .ltpolbtn.on{background:rgba(0,168,132,.22);border-color:#00a884;color:#00c39a;font-weight:700}",
       "#ltGrp .ltpolbtn:disabled{opacity:.55}",
+      "#ltGrp .ltinvbtn{width:100%;padding:11px;border-radius:12px;border:1px solid rgba(0,168,132,.5);",
+      "  background:rgba(0,168,132,.14);color:#00c39a;font-family:inherit;font-size:14px;font-weight:600}",
       "#ltGrp .ltft{padding:8px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto}",
       "#ltGrp .ltbtn{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.14);",
       "  background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:15px}",
@@ -2083,6 +2088,47 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
     });
     polWrap.appendChild(polRow);
     box.appendChild(polWrap);
+
+    var invWrap = el("div", "ltpol");
+    invWrap.appendChild(el("div", "ltsec", T().invite));
+    var invRow = el("div", "ltpolrow");
+    var invBtn = el("button", "ltinvbtn", T().showInvite);
+    invBtn.type = "button";
+    invRow.appendChild(invBtn);
+    invWrap.appendChild(invRow);
+    var invOut = el("div", "ltsec");
+    invWrap.appendChild(invOut);
+    box.appendChild(invWrap);
+    invBtn.addEventListener("click", async function () {
+      invBtn.disabled = true;
+      try {
+        var rr = await sb().rpc("group_invite", { p_conv: convId });
+        if (rr.error) throw new Error(rr.error.message);
+        var code = String(rr.data || "").replace(/"/g, "");
+        invOut.textContent = code;
+        invBtn.textContent = T().copyInvite;
+        invBtn.onclick = function () {
+          try {
+            navigator.clipboard.writeText(code);
+            toast(T().copied);
+          } catch (e) {
+            try {
+              var ta = document.createElement("textarea");
+              ta.value = code;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              ta.remove();
+              toast(T().copied);
+            } catch (e2) { toast(T().err); }
+          }
+        };
+        invBtn.disabled = false;
+      } catch (e) {
+        invBtn.disabled = false;
+        toast(T().err);
+      }
+    });
 
     box.appendChild(el("div", "ltsec", T().members + " · " + members.length));
     var lst = el("div", "ltlst");
@@ -4290,6 +4336,91 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   } catch (e) {}
   setTimeout(load, 1500);
   setTimeout(paint, 2600);
+})();
+</script>
+<script>
+/* __ltJoin 4.1.78 — join a group with an invite code, next to "new group" in
+   the new-chat sheet. Uses the group_join function on the server. */
+(function () {
+  if (window.__ltJoin) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltJoin = 1;
+  function sb() { return B.sb(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+  var L = {
+    ar: { join: "انضمام بكود", title: "كود الدعوة", go: "انضمام", ph: "اكتب كود الدعوة", bad: "الكود غلط", ok: "دخلت الجروب", cancel: "إلغاء" },
+    en: { join: "Join with a code", title: "Invite code", go: "Join", ph: "Type the invite code", bad: "Wrong code", ok: "You joined the group", cancel: "Cancel" },
+    tr: { join: "Kodla katıl", title: "Davet kodu", go: "Katıl", ph: "Davet kodunu yaz", bad: "Kod yanlış", ok: "Gruba katıldın", cancel: "Vazgeç" },
+  };
+  function T() { var l = document.documentElement.lang || "ar"; return L[l] || L.ar; }
+  function el(t, c, x) { var d = document.createElement(t); if (c) d.className = c; if (x != null) d.textContent = x; return d; }
+
+  function open() {
+    var old = document.getElementById("ltJoin");
+    if (old) old.remove();
+    var ov = el("div", "ov on");
+    ov.id = "ltJoin";
+    var sheet = el("div", "sheet");
+    sheet.appendChild(el("div", "sheet-t", T().title));
+    var inp = document.createElement("input");
+    inp.placeholder = T().ph;
+    inp.style.cssText = "width:100%;box-sizing:border-box;margin:8px 0 12px;padding:12px;border-radius:12px;" +
+      "border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:16px;text-transform:uppercase";
+    sheet.appendChild(inp);
+    var go = el("button", "sheet-b", T().go);
+    go.type = "button";
+    var cancel = el("button", "sheet-b ghost", T().cancel);
+    cancel.type = "button";
+    sheet.appendChild(go);
+    sheet.appendChild(cancel);
+    ov.appendChild(sheet);
+    document.body.appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add("on"); });
+    cancel.addEventListener("click", function () { ov.remove(); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    go.addEventListener("click", function () {
+      var code = (inp.value || "").trim().toUpperCase();
+      if (code.length < 4) { toast(T().bad); return; }
+      go.disabled = true;
+      sb().rpc("group_join", { p_code: code }).then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        ov.remove();
+        toast(T().ok);
+        setTimeout(function () { location.reload(); }, 700);
+      }).catch(function () {
+        go.disabled = false;
+        toast(T().bad);
+      });
+    });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+  }
+
+  function addBtn() {
+    var sheets = document.querySelectorAll(".ov .sheet");
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      if (sh.querySelector(".lt-join-item")) continue;
+      if (sh.textContent.indexOf("صاحب جديد") < 0 && sh.textContent.indexOf("New chat") < 0) continue;
+      var cancel = sh.querySelector(".sheet-b.ghost");
+      var b = el("button", "sheet-b lt-join-item", "🔑 " + T().join);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var ov = document.querySelector(".ov.on");
+        if (ov) ov.remove();
+        open();
+      });
+      if (cancel && cancel.parentNode === sh) sh.insertBefore(b, cancel);
+      else sh.appendChild(b);
+    }
+  }
+  try { new MutationObserver(function () { setTimeout(addBtn, 40); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  var prevBack = window.__ltBack;
+  window.__ltBack = function () {
+    var j = document.getElementById("ltJoin");
+    if (j) { j.remove(); return true; }
+    return prevBack ? prevBack() : false;
+  };
 })();
 </script>
 </body>
