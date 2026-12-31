@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.79">
+<meta name="app-build" content="4.1.80">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -2154,6 +2154,24 @@ Tap \uFF0B and send your code to a friend.`,"chat.noMessages":"Say hello","chat.
         if (uid === conv.owner) mid.appendChild(el("div", "ltowner", T().owner));
         else if (roles[uid] === "admin") mid.appendChild(el("div", "ltowner", T().admin));
         row.appendChild(mid);
+        if (uid !== me()) {
+          var dmB = el("button", "ltrole", "💬");
+          dmB.type = "button";
+          dmB.title = T().dmTitle;
+          dmB.addEventListener("click", function () {
+            dmB.disabled = true;
+            sb().rpc("dm_open", { p_user: uid }).then(function (r) {
+              if (r && r.error) throw new Error(r.error.message);
+              var cid = String(r.data || "").replace(/"/g, "");
+              if (!cid) throw new Error("no id");
+              ov.remove();
+              toast(T().dmOpen);
+              if (window.__ltOpenChat) { window.__ltOpenChat(cid); return; }
+              location.href = location.pathname + "?conv=" + cid;
+            }).catch(function () { dmB.disabled = false; toast(T().dmFail); });
+          });
+          row.appendChild(dmB);
+        }
         if (iAmAdmin && uid !== me() && uid !== conv.owner) {
           var rb = el("button", "ltrole", roles[uid] === "admin" ? T().demote : T().promote);
           rb.type = "button";
@@ -4556,6 +4574,32 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       var isMsgMenu = txt.indexOf("تحويل") > -1 || txt.indexOf("Forward") > -1 || txt.indexOf("ilet") > -1;
       var isThreadMenu = txt.indexOf("الرسائل المميزة") > -1 || txt.indexOf("Starred messages") > -1 || txt.indexOf("Yıldızlı") > -1;
       var cancel = sh.querySelector(".sheet-b.ghost");
+      var gcur = cur();
+      if (isMsgMenu && gcur && gcur.kind === "group") {
+        var rp = el("button", "sheet-b lt-g4-item", "↩️ " + T().replyPriv);
+        rp.type = "button";
+        rp.addEventListener("click", function () {
+          var mid = lastMid;
+          var ovx = document.querySelector(".ov.on");
+          if (ovx) ovx.remove();
+          if (!mid) { toast(T().dmFail); return; }
+          sb().from("messages").select("sender_id").eq("id", mid).limit(1).then(function (r) {
+            var row0 = (r && r.data && r.data[0]) || null;
+            var uid0 = row0 && row0.sender_id;
+            if (!uid0 || uid0 === me()) { toast(T().dmFail); return; }
+            sb().rpc("dm_open", { p_user: uid0 }).then(function (rr) {
+              if (rr && rr.error) throw new Error(rr.error.message);
+              var cid = String(rr.data || "").replace(/"/g, "");
+              if (!cid) throw new Error("no id");
+              toast(T().dmOpen);
+              if (window.__ltOpenChat) window.__ltOpenChat(cid);
+              else location.href = location.pathname + "?conv=" + cid;
+            }).catch(function () { toast(T().dmFail); });
+          }).catch(function () { toast(T().dmFail); });
+        });
+        if (cancel && cancel.parentNode === sh) sh.insertBefore(rp, cancel);
+        else sh.appendChild(rp);
+      }
       if (isThreadMenu) {
         var b2 = el("button", "sheet-b lt-g4-item", "⏳ " + T().timer);
         b2.type = "button";
@@ -4605,6 +4649,37 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
       }).observe(nm, { childList: true, characterData: true, subtree: true });
     } catch (e) {}
   }
+})();
+</script>
+<script>
+/* __ltOpenChat 4.1.80 — open a conversation by id from inside the app instead
+   of reloading the page: switch to the chats tab, refresh the list, click the
+   row. Falls back to the ?conv= URL only if the row never shows up. */
+(function () {
+  if (window.__ltOpenChat) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltOpenChat = function (cid) {
+    if (!cid) return;
+    var tries = 0;
+    function find() {
+      var row = document.querySelector('.row[data-cid="' + cid + '"]');
+      if (row) { row.click(); return true; }
+      return false;
+    }
+    var tab = document.getElementById("tabChats");
+    if (tab) { try { tab.click(); } catch (e) {} }
+    if (find()) return;
+    try { B.refresh && B.refresh(); } catch (e) {}
+    var t = setInterval(function () {
+      tries++;
+      if (find()) { clearInterval(t); return; }
+      if (tries > 8) {
+        clearInterval(t);
+        location.href = location.pathname + "?conv=" + cid;
+      }
+    }, 350);
+  };
 })();
 </script>
 </body>
