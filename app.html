@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-build" content="4.1.80">
+<meta name="app-build" content="4.1.81">
 <meta name="sb-url" content="https://hvxdjqogujvlxledlvfm.supabase.co">
 <meta name="sb-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2eGRqcW9ndWp2bHhsZWRsdmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDIwNTgsImV4cCI6MjExMTk3ODA1OH0.gak5hXpUJjRrn6d08VncTJuMAhIRmC6VXOTsY40RNrA">
 <title>Lamtna</title>
@@ -4682,5 +4682,125 @@ body:not(.anon) #hdr .h-tabs .tab:nth-child(4){animation-delay:.19s}
   };
 })();
 </script>
+<script>
+/* __ltBlocked 4.1.81 — a screen that lists the contacts you blocked, with an
+   unblock button for each one. Reads the existing blocks table; no DB change. */
+(function () {
+  if (window.__ltBlockedUI) return;
+  var B = window.__lt;
+  if (!B) return;
+  window.__ltBlockedUI = 1;
+
+  var L = {
+    ar: { sec: "جهات الاتصال المحظورة", open: "عرض المحظورين", close: "إخفاء المحظورين",
+          empty: "مفيش حد محظور", un: "فك الحظر", done: "اتفك الحظر", err: "مش قادر أعمل ده" },
+    en: { sec: "Blocked contacts", open: "Show blocked", close: "Hide blocked",
+          empty: "Nobody is blocked", un: "Unblock", done: "Unblocked", err: "Could not do that" },
+    tr: { sec: "Engellenen kişiler", open: "Engellenenleri göster", close: "Engellenenleri gizle",
+          empty: "Engellenen kimse yok", un: "Engeli kaldır", done: "Engel kaldırıldı", err: "Bu yapılamadı" }
+  };
+  function T() { var l = document.documentElement.lang || "ar"; return L[l] || L.ar; }
+  function sb() { return B.sb(); }
+  function me() { return B.me(); }
+  function toast(m) { try { B.toast(m); } catch (e) {} }
+
+  var built = false, open = false;
+
+  function build() {
+    if (built) return;
+    var pane = document.getElementById("mePane");
+    if (!pane) return;
+    var card = pane.querySelector(".me-card") || pane;
+    if (!document.getElementById("ltBlockedBtn")) {
+      var sec = document.createElement("div");
+      sec.id = "ltBlockedSec";
+      var h = document.createElement("div");
+      h.className = "me-sec";
+      h.textContent = T().sec;
+      var btn = document.createElement("button");
+      btn.id = "ltBlockedBtn";
+      btn.className = "ghost";
+      btn.type = "button";
+      btn.textContent = T().open;
+      var list = document.createElement("div");
+      list.id = "ltBlockedList";
+      list.className = "hidden";
+      btn.addEventListener("click", function () { open = !open; paintBtn(); load(); });
+      sec.appendChild(h); sec.appendChild(btn); sec.appendChild(list);
+      card.appendChild(sec);
+    }
+    built = true;
+  }
+
+  function paintBtn() {
+    var b = document.getElementById("ltBlockedBtn");
+    var l = document.getElementById("ltBlockedList");
+    if (b) b.textContent = open ? T().close : T().open;
+    if (l) l.classList.toggle("hidden", !open);
+  }
+
+  function row(nick, emoji, id) {
+    var d = document.createElement("div");
+    d.className = "swrow";
+    d.style.display = "flex";
+    d.style.alignItems = "center";
+    d.style.gap = "8px";
+    var av = document.createElement("span");
+    av.textContent = emoji || "🙂";
+    var nm = document.createElement("span");
+    nm.textContent = nick || "—";
+    nm.style.flex = "1";
+    var un = document.createElement("button");
+    un.className = "ghost";
+    un.type = "button";
+    un.textContent = T().un;
+    un.addEventListener("click", async function () {
+      un.disabled = true;
+      try {
+        var r = await sb().from("blocks").delete().eq("blocker", me()).eq("blocked", id);
+        if (r && r.error) throw r.error;
+        toast(T().done);
+        load();
+      } catch (e) { un.disabled = false; toast(T().err); }
+    });
+    d.appendChild(av); d.appendChild(nm); d.appendChild(un);
+    return d;
+  }
+
+  async function load() {
+    var list = document.getElementById("ltBlockedList");
+    if (!list) return;
+    list.textContent = "";
+    var ids = [];
+    try {
+      var r = await sb().from("blocks").select("blocked").eq("blocker", me());
+      if (r && r.error) throw r.error;
+      ids = (r && r.data ? r.data : []).map(function (x) { return x.blocked; });
+    } catch (e) { toast(T().err); return; }
+    if (!ids.length) {
+      var e0 = document.createElement("div");
+      e0.className = "me-raw";
+      e0.textContent = T().empty;
+      list.appendChild(e0);
+      return;
+    }
+    var profs = {};
+    try {
+      var p = await sb().from("profiles").select("id,nickname,emoji").in("id", ids);
+      (p && p.data ? p.data : []).forEach(function (x) { profs[x.id] = x; });
+    } catch (e) {}
+    ids.forEach(function (id) {
+      var pr = profs[id] || {};
+      list.appendChild(row(pr.nickname, pr.emoji, id));
+    });
+  }
+
+  window.__ltBlockedList = function () { open = true; build(); paintBtn(); return load(); };
+
+  document.addEventListener("click", function () { setTimeout(build, 60); }, true);
+  setTimeout(build, 800);
+})();
+</script>
+
 </body>
 </html>
